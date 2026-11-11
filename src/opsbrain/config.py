@@ -26,6 +26,9 @@ SILVER_DIR = PROJECT_ROOT / "data" / "silver"  # cleaned data (later sessions)
 TMP_DIR = PROJECT_ROOT / "data" / "tmp"  # DuckDB temporary files
 REPORTS_DIR = PROJECT_ROOT / "reports"  # generated reports
 
+LEGACY_DIR = PROJECT_ROOT / "data" / "legacy"  # messy Indian-style exports (synthetic)
+ANSWER_KEY_DIR = PROJECT_ROOT / "data" / "answer_key"  # hidden truth about the legacy exports
+
 # The bronze database file
 BRONZE_DB = BRONZE_DIR / "bronze.duckdb"
 
