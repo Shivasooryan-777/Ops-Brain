@@ -1,0 +1,34 @@
+"""Central settings for Ops Brain: folder paths and database limits.
+
+Every other file imports its paths from here, so nothing is hard-coded elsewhere.
+"""
+
+from pathlib import Path
+
+# The project root is found from the location of THIS file, never from the current folder.
+# This file lives at <root>/src/opsbrain/config.py, so the root is three levels up.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def check_not_on_drive_c(root: Path) -> None:
+    """Stop with a clear error if the project is on drive C: (the rule is: nothing on C:)."""
+    if root.drive.upper() == "C:":
+        raise RuntimeError(f"Project folder {root} is on drive C:. Ops Brain must live on D:.")
+
+
+# Startup check: runs as soon as this file is imported.
+check_not_on_drive_c(PROJECT_ROOT)
+
+# Folders (all inside the project)
+RAW_DIR = PROJECT_ROOT / "data" / "raw"  # original files, read-only
+BRONZE_DIR = PROJECT_ROOT / "data" / "bronze"  # raw data loaded as text
+SILVER_DIR = PROJECT_ROOT / "data" / "silver"  # cleaned data (later sessions)
+TMP_DIR = PROJECT_ROOT / "data" / "tmp"  # DuckDB temporary files
+REPORTS_DIR = PROJECT_ROOT / "reports"  # generated reports
+
+# The bronze database file
+BRONZE_DB = BRONZE_DIR / "bronze.duckdb"
+
+# DuckDB limits. These are starting values, to be confirmed against the real data.
+DUCKDB_MEMORY_LIMIT = "4GB"
+DUCKDB_THREADS = 4

@@ -1,0 +1,11 @@
+duckdb==2.0.0
+pandas==3.1.1
+pydantic==2.14.3
+pandera==0.36.0
+rapidfuzz==3.14.6
+scikit-learn==1.9.1
+lightgbm==4.7.0
+matplotlib==3.11.2
+pytest==9.2.0
+ruff==0.17.4
+python-dotenv==1.2.4

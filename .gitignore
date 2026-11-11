@@ -1,0 +1,24 @@
+.venv/
+.env
+data/
+*.duckdb
+*.duckdb.wal
+*.sqlite
+__pycache__/
+.pytest_cache/
+.pytest_tmp/
+.ruff_cache/
+docs/reference/
+
+# AI-agent files and folders: never committed
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.gemini/
+.cursor/
+.cursorrules
+.windsurfrules
+.github/copilot-instructions.md
+.aider*
+PROMPT.md
