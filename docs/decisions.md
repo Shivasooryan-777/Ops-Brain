@@ -10,6 +10,8 @@
 | 2026-11 | Indian-style layer is synthetic and is never a model input | Otherwise we would be fabricating evidence | owner |
 | 2026-11 | AI-agent files are never committed (all listed in .gitignore) | Keep agent instructions and memory local | owner |
 | 2026-11 | Nothing on drive C: (project lives only at D:\PROJECTS\ops-brain) | Keep the laptop system drive clean | owner |
+| 2026-11 | pandas in .venv changed from 3.1.1 to 2.3.3 and pinned as pandas==2.3.3 in requirements.txt (pytz is an automatic dependency and is not listed). `pip check` reports no broken requirements. | Windows Application Control blocked a compiled file of pandas 3.1.1, so `import pandas` and `import pandera` failed | owner |
+| 2026-11 | Finding: some orders in the underlying Olist data have a delivered date earlier than the carrier hand-over date. The answer key marks them as fault-free, but they break rule R-ROW-B (check 5), so the cleaner quarantines them. Scorer definition: a "real-data anomaly" is a Source B key row with a blank fault_code, a non-blank true_delivered_date, and true_delivered_date earlier than true_handover_date (computed from the key, no hard-coded rows). New quality-bar row A2 requires every one to be quarantined as DELIVERED_BEFORE_HANDOVER; they are excluded from checks B and D, and the report says so. No pipeline rule or business rule was changed. | Quality bar B and D could not pass as first written because of these rows | owner |
 
 ## Assumptions made by agents
 
@@ -29,6 +31,15 @@
 | 2026-11 | Invoice sequence numbers count orders that appear in Source A (orders with items), per fiscal year, ordered by (purchase timestamp, order_id). | Prompt did not say which orders to count | Claude (agent) |
 | 2026-11 | Seller base names are drawn from a seeded shuffle of all prefix, word and suffix combinations, assigned in sorted seller_id order; a trap partner Y copies its X name with the near suffix. | Gives unique names deterministically | Claude (agent) |
 | 2026-11 | Of exact duplicates, only the added copy is labelled exact in the key (the original stays none); a row is never both exact-duplicated and stale-duplicated. | Keeps key counts equal to round(rate x N) | Claude (agent) |
+| 2026-11 | Seller merge and review rules as in docs/cleaning_rules.md: candidates need name similarity (rapidfuzz fuzz.ratio on normalized names) >= 85.0; only identical normalized names plus an agreeing pincode or city are auto-merged; everything doubtful goes to the human review list and is not applied. | Prompt wording left this open or fixed it exactly | session prompt, to be confirmed by owner |
+| 2026-11 | No pincode is ever repaired: a pincode that is not six digits starting 1 to 9 becomes NULL with pincode_valid = false, and the row is kept. | Prompt wording left this open or fixed it exactly | session prompt, to be confirmed by owner |
+| 2026-11 | Empty text and the literal text "(blank)" are both unmapped for status, payment and courier code lists, so the row is quarantined. | Prompt wording left this open or fixed it exactly | session prompt, to be confirmed by owner |
+| 2026-11 | Unavoidable wrong merge (scoring only): two codes in one entity with different true sellers whose normalized names (from erp_sellers.csv) are identical and whose true city and true pincode (from the key) are equal. Reported, not failed. Everything else is avoidable. | Prompt wording left this open or fixed it exactly | session prompt, to be confirmed by owner |
+| 2026-11 | No contract requires last_updated >= order_date (real Olist timestamps have known oddities). | Prompt wording left this open or fixed it exactly | session prompt, to be confirmed by owner |
+| 2026-11 | resolve_sellers returns a named tuple (entities, code_map, review, merge_pairs): a fourth field with the auto-merge pair count was added so the summary can report it. score_legacy takes an optional legacy_dir argument (default data/legacy) to read seller names for normalization. | Prompt wording left this open or fixed it exactly | session prompt, to be confirmed by owner |
+| 2026-11 | Pipeline output is accepted only inside the project, and inside data/ only in data/silver or data/tmp (this refuses data/raw, data/legacy, the answer key folder and data/bronze without naming the key folder in cleaning code). | Prompt wording left this open or fixed it exactly | session prompt, to be confirmed by owner |
+| 2026-11 | A conflict inside one duplicate key quarantines every row of that key, including older versions, with reason CONFLICTING_DUPLICATES (detail = the key column). | Prompt wording left this open or fixed it exactly | session prompt, to be confirmed by owner |
+| 2026-11 | line_no is accepted if it is plain ASCII digits and greater than 0, so "007" is read as 7 and the line_key uses 7. | Prompt wording left this open or fixed it exactly | session prompt, to be confirmed by owner |
 
 ## Open items
 
@@ -37,4 +48,7 @@
 3. Verify every [VERIFY] fact against the real data once loaded.
 4. Confirm free-tier language model choice (Gemini or Groq) and current limits when the assistant phase begins. These change often.
 5. Status vs delivered-date mismatch (found in Session 1.1): 8 'delivered' orders have no delivered date, and 6 'canceled' orders have a delivered date. Should the Phase 2 label use the status, the delivered date, or both? To be decided in Phase 2: [OPEN]
-6. Session 1.3 must define exact seller-merge and human-review rules before building the cleaner
+6. ~~Session 1.3 must define exact seller-merge and human-review rules before building the cleaner~~ RESOLVED in Session 1.3: see docs/cleaning_rules.md
+7. Human review list is produced but not applied; decide in a later phase how reviewers resolve it: [OPEN]
+8. Real Olist data is not cleaned by this pipeline; this pipeline is for the legacy layer only: [OPEN]
+9. Phase 2: decide how the real Olist label and features treat orders whose delivered date is earlier than the carrier hand-over date (business_rules.md 6.1 only names delivered-before-purchased): [OPEN]

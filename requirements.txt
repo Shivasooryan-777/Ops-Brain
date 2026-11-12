@@ -1,5 +1,5 @@
 duckdb==2.0.0
-pandas==3.1.1
+pandas==2.3.3
 pydantic==2.14.3
 pandera==0.36.0
 rapidfuzz==3.14.6

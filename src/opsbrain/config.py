@@ -32,6 +32,9 @@ ANSWER_KEY_DIR = PROJECT_ROOT / "data" / "answer_key"  # hidden truth about the 
 # The bronze database file
 BRONZE_DB = BRONZE_DIR / "bronze.duckdb"
 
+# The silver database for the cleaned legacy layer
+SILVER_LEGACY_DB = SILVER_DIR / "legacy_silver.duckdb"
+
 # DuckDB limits. These are starting values, to be confirmed against the real data.
 DUCKDB_MEMORY_LIMIT = "4GB"
 DUCKDB_THREADS = 4
