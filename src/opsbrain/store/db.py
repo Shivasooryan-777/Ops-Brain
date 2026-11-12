@@ -33,3 +33,21 @@ def get_connection(db_path, read_only: bool = False) -> duckdb.DuckDBPyConnectio
     temp = config.TMP_DIR.as_posix().replace("'", "''")
     con.execute(f"SET temp_directory = '{temp}'")
     return con
+
+
+def attach_read_only(con, db_path, alias: str) -> None:
+    """Attach a second DuckDB file to an open connection, READ-ONLY, with the same path checks.
+
+    Used to read the bronze database while writing the silver database.
+    """
+    path = Path(db_path).resolve()
+    if not _is_inside(path, config.PROJECT_ROOT):
+        raise ValueError(f"Refusing to attach {path}: it is outside the project folder.")
+    if _is_inside(path, config.RAW_DIR.resolve()):
+        raise ValueError(f"Refusing to attach {path}: data/raw is read-only raw data.")
+    if not path.is_file():
+        raise FileNotFoundError(f"Database file not found: {path}")
+    if not alias.isidentifier():
+        raise ValueError(f"Bad database alias: {alias!r}")
+    sql_path = path.as_posix().replace("'", "''")
+    con.execute(f"ATTACH '{sql_path}' AS {alias} (READ_ONLY)")

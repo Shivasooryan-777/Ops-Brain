@@ -38,3 +38,22 @@ SILVER_LEGACY_DB = SILVER_DIR / "legacy_silver.duckdb"
 # DuckDB limits. These are starting values, to be confirmed against the real data.
 DUCKDB_MEMORY_LIMIT = "4GB"
 DUCKDB_THREADS = 4
+
+# ---------------------------------------------------------------- Olist silver layer (Session 2.1)
+# The silver database for the REAL Olist data (the legacy silver database stays separate).
+OLIST_SILVER_DB = SILVER_DIR / "olist_silver.duckdb"
+
+# The five official Brazilian regions and their 27 state codes. This is the ONE place for this map.
+BRAZIL_REGIONS = {
+    "North": ["AC", "AP", "AM", "PA", "RO", "RR", "TO"],
+    "Northeast": ["AL", "BA", "CE", "MA", "PB", "PE", "PI", "RN", "SE"],
+    "Central-West": ["DF", "GO", "MT", "MS"],
+    "Southeast": ["ES", "MG", "RJ", "SP"],
+    "South": ["PR", "RS", "SC"],
+}
+
+# Bounding box for Brazil. This is OUR assumption: generous outer limits, not an official border.
+BRAZIL_LAT_MIN = -34.0
+BRAZIL_LAT_MAX = 6.0
+BRAZIL_LNG_MIN = -74.0
+BRAZIL_LNG_MAX = -34.0
