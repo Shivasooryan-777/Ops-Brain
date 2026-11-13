@@ -99,12 +99,16 @@ def _new_module_files():
     files += sorted((root / "src" / "opsbrain" / "olist").glob("*.py"))
     files += [root / "scripts" / "build_olist_silver.py"]
     files += [root / "scripts" / "report_split_candidates.py"]
+    # Session 2.2: ontology, features, frames, baseline
+    files += sorted((root / "src" / "opsbrain" / "ontology").glob("*.py"))
+    files += sorted((root / "src" / "opsbrain" / "model").glob("*.py"))
+    files += [root / "scripts" / "build_features.py", root / "scripts" / "run_baseline.py"]
     return files
 
 
 def test_new_modules_never_read_the_real_clock():
     files = _new_module_files()
-    assert len(files) >= 10, "the new modules are missing"
+    assert len(files) >= 25, "the new modules are missing"
     offenders = []
     for path in files:
         text = path.read_text(encoding="utf-8")

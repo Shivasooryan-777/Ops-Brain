@@ -46,3 +46,39 @@ def test_new_olist_modules_never_mention_the_answer_key():
         assert rel not in ALLOWED_FILES and not rel.startswith(ALLOWED_FOLDERS)
         text = path.read_text(encoding="utf-8")
         assert "answer_key" not in text and "ANSWER_KEY" not in text, rel
+
+
+NEW_FEATURE_FILES = [
+    "src/opsbrain/ontology/__init__.py",
+    "src/opsbrain/ontology/objects.py",
+    "src/opsbrain/ontology/stages.py",
+    "src/opsbrain/ontology/links.py",
+    "src/opsbrain/ontology/actions.py",
+    "src/opsbrain/model/__init__.py",
+    "src/opsbrain/model/settings.py",
+    "src/opsbrain/model/features.py",
+    "src/opsbrain/model/frames.py",
+    "src/opsbrain/model/metrics.py",
+    "src/opsbrain/model/baseline.py",
+    "src/opsbrain/model/summary.py",
+    "scripts/build_features.py",
+    "scripts/run_baseline.py",
+]
+
+
+def test_session_2_2_modules_never_mention_the_answer_key():
+    """The Session 2.2 modules exist, are NOT on the allowed list, and never name the key."""
+    for rel in NEW_FEATURE_FILES:
+        path = config.PROJECT_ROOT / rel
+        assert path.is_file(), f"{rel} is missing"
+        assert rel not in ALLOWED_FILES and not rel.startswith(ALLOWED_FOLDERS)
+        text = path.read_text(encoding="utf-8")
+        assert "answer_key" not in text and "ANSWER_KEY" not in text, rel
+
+
+def test_session_2_2_modules_never_touch_raw_or_legacy_data():
+    """The new modules read only silver and features: no raw, legacy or bronze folder."""
+    for rel in NEW_FEATURE_FILES:
+        text = (config.PROJECT_ROOT / rel).read_text(encoding="utf-8")
+        for name in ("RAW_DIR", "LEGACY_DIR", "BRONZE_DB", "BRONZE_DIR", "data/raw", "data/legacy"):
+            assert name not in text, (rel, name)

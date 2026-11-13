@@ -3,6 +3,7 @@
 Every other file imports its paths from here, so nothing is hard-coded elsewhere.
 """
 
+from datetime import datetime
 from pathlib import Path
 
 # The project root is found from the location of THIS file, never from the current folder.
@@ -57,3 +58,22 @@ BRAZIL_LAT_MIN = -34.0
 BRAZIL_LAT_MAX = 6.0
 BRAZIL_LNG_MIN = -74.0
 BRAZIL_LNG_MAX = -34.0
+
+# ---------------------------------------------------------------- Features and baseline (Session 2.2)
+# All datetimes below are plain (naive) datetimes with no timezone.
+# Training labels are only used if they were knowable before this moment.
+TRAIN_CUT = datetime(2017, 11, 1, 0, 0, 0)
+# The test window ends here (this moment is NOT part of the test window).
+TEST_END_EXCLUSIVE = datetime(2018, 9, 1, 0, 0, 0)
+# The pretend "now" used only for the order-stage demo in the feature summary report.
+DEMO_NOW = datetime(2017, 11, 27, 0, 0, 0)
+
+# The feature database (separate file: olist_silver.duckdb is never written by the feature code).
+OLIST_FEATURES_DB = SILVER_DIR / "olist_features.duckdb"
+
+# Network drift feature: look back this many days, and give a rate only with at least this many orders.
+NETWORK_WINDOW_DAYS = 30
+NETWORK_MIN_ORDERS = 30
+
+# Mean earth radius in kilometres (for the haversine distance).
+EARTH_RADIUS_KM = 6371.0
