@@ -1,5 +1,7 @@
 """The feature name lists. A feature table has EXACTLY these columns, in this order."""
 
+from opsbrain import config
+
 # Columns that identify the row. They are not model inputs.
 META_COLUMNS = ["order_id", "checkpoint_ts", "purchase_ts", "primary_seller_id"]
 
@@ -76,3 +78,30 @@ def numeric_features(checkpoint: str) -> list:
 # STRICT rule: no feature column name may CONTAIN any of these texts (plain substring match,
 # no exceptions).
 FORBIDDEN_SUBSTRINGS = ["status", "is_late", "days_late", "review", "delivered", "label"]
+
+
+# ---------------------------------------------------------------- LightGBM (Session 2.3)
+# ONE fixed parameter set. No search. No class weighting. CPU only, deterministic.
+LGBM_PARAMS = {
+    "objective": "binary",
+    "metric": "binary_logloss",
+    "learning_rate": 0.03,
+    "num_leaves": 15,
+    "min_child_samples": 100,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 10.0,
+    "min_data_per_group": 100,
+    "cat_smooth": 20,
+    "seed": config.MODEL_SEED,
+    "deterministic": True,
+    "force_row_wise": True,
+    "num_threads": config.MODEL_THREADS,
+    "verbose": -1,
+}
+MAX_TREES = 2000  # upper limit; early stopping on the VALID rows decides the real number
+EARLY_STOPPING_ROUNDS = 100
+
+# The four roles of a frame row (see model/splits.py).
+ROLES = ["FIT", "VALID", "TEST", "NEITHER"]

@@ -63,6 +63,18 @@ NEW_FEATURE_FILES = [
     "src/opsbrain/model/summary.py",
     "scripts/build_features.py",
     "scripts/run_baseline.py",
+    "scripts/fingerprint_features.py",
+    # Session 2.3
+    "src/opsbrain/model/splits.py",
+    "src/opsbrain/model/signal.py",
+    "src/opsbrain/model/train.py",
+    "src/opsbrain/model/calibrate.py",
+    "src/opsbrain/model/evaluate.py",
+    "src/opsbrain/model/artifacts.py",
+    "src/opsbrain/model/predictions.py",
+    "src/opsbrain/model/report.py",
+    "scripts/run_signal_diagnostics.py",
+    "scripts/train_models.py",
 ]
 
 

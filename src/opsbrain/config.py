@@ -77,3 +77,28 @@ NETWORK_MIN_ORDERS = 30
 
 # Mean earth radius in kilometres (for the haversine distance).
 EARTH_RADIUS_KM = 6371.0
+
+# ---------------------------------------------------------------- Models (Session 2.3)
+# The model is FIT on rows delivered before this moment; TRAIN rows delivered on or after it
+# (October 2017) are the VALID rows, used for early stopping and the static calibrator.
+FIT_CUT = datetime(2017, 10, 1, 0, 0, 0)
+
+MODEL_SEED = 42  # one fixed seed everywhere (LightGBM and the tests)
+MODEL_THREADS = 4  # CPU threads for LightGBM (CPU only, never GPU)
+
+# Where the saved models and model cards go. It must be inside the project (and so not on C:).
+MODELS_DIR = PROJECT_ROOT / "data" / "models"
+if PROJECT_ROOT.resolve() not in MODELS_DIR.resolve().parents:
+    raise RuntimeError(f"MODELS_DIR {MODELS_DIR} is outside the project folder.")
+check_not_on_drive_c(MODELS_DIR)
+
+# The predictions database (evaluation, and input for Session 2.4).
+OLIST_PREDICTIONS_DB = SILVER_DIR / "olist_predictions.duckdb"
+
+# Rolling recalibration experiment: look back this many days, and fit only with at least this
+# many late AND this many on-time orders in the window (otherwise fall back to the static one).
+RECAL_WINDOW_DAYS = 60
+RECAL_MIN_POSITIVES = 100
+
+# Number of equal-frequency bins for the calibration error and the reliability table.
+CALIBRATION_BINS = 10

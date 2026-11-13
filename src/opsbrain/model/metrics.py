@@ -72,3 +72,66 @@ def constant_reference(y_true, rate: float) -> dict:
     if len(y) == 0:
         return {"rate": rate, "brier": None, "log_loss": None}
     return {"rate": float(rate), "brier": brier(y, p), "log_loss": logloss(y, p)}
+
+
+# ---------------------------------------------------------------- calibration metrics (2.3)
+
+
+def equal_frequency_bins(y_prob, n_bins: int) -> list:
+    """Index arrays of `n_bins` groups of (nearly) equal size, ordered by predicted probability.
+
+    Ties are broken by row position (a stable sort), so the result is deterministic.
+    """
+    order = np.argsort(np.asarray(y_prob, dtype=float), kind="mergesort")
+    return [chunk for chunk in np.array_split(order, n_bins) if len(chunk) > 0]
+
+
+def reliability_table(y_true, y_prob, n_bins: int = 10) -> list:
+    """Per equal-frequency bin: dicts with n, mean predicted probability and observed rate."""
+    y, p = _arrays(y_true, y_prob)
+    return [
+        {"bin": i + 1, "n": len(idx), "mean_pred": float(p[idx].mean()),
+         "observed": float(y[idx].mean())}
+        for i, idx in enumerate(equal_frequency_bins(p, n_bins))
+    ]  # fmt: skip
+
+
+def ece(y_true, y_prob, n_bins: int = 10) -> float | None:
+    """Expected calibration error: sum over bins of (n_bin / n) x |mean predicted - observed|."""
+    y, p = _arrays(y_true, y_prob)
+    if len(y) == 0:
+        return None
+    table = reliability_table(y, p, n_bins)
+    return float(sum(r["n"] / len(y) * abs(r["mean_pred"] - r["observed"]) for r in table))
+
+
+def logit(y_prob):
+    """Log-odds of probabilities clipped to [CLIP_LOW, CLIP_HIGH]."""
+    p = clip_probabilities(y_prob)
+    return np.log(p / (1.0 - p))
+
+
+def calibration_slope_intercept(y_true, y_prob) -> tuple:
+    """(slope, intercept) of a logistic regression of the outcome on the log-odds of the prediction.
+
+    Ideal: slope 1, intercept 0. Returns (None, None) when it is undefined (one class only, or
+    the same prediction for every row).
+    """
+    from sklearn.linear_model import LogisticRegression
+
+    y, p = _arrays(y_true, y_prob)
+    scores = logit(p)
+    if len(set(y.tolist())) < 2 or float(np.std(scores)) < 1e-12:
+        return None, None
+    model = LogisticRegression(C=np.inf, max_iter=1000).fit(scores.reshape(-1, 1), y)
+    return float(model.coef_[0][0]), float(model.intercept_[0])
+
+
+def full_metrics(y_true, y_prob, n_bins: int = 10) -> dict:
+    """all_metrics plus ECE, calibration slope and calibration intercept."""
+    result = all_metrics(y_true, y_prob)
+    if result["n"] == 0:
+        return {**result, "ece": None, "cal_slope": None, "cal_intercept": None}
+    slope, intercept = calibration_slope_intercept(y_true, y_prob)
+    return {**result, "ece": ece(y_true, y_prob, n_bins), "cal_slope": slope,
+            "cal_intercept": intercept}  # fmt: skip
