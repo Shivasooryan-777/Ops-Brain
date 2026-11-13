@@ -106,12 +106,15 @@ def _new_module_files():
     # Session 2.3
     files += [root / "scripts" / "fingerprint_features.py"]
     files += [root / "scripts" / "run_signal_diagnostics.py", root / "scripts" / "train_models.py"]
+    # Session 2.3b
+    files += [root / "scripts" / "train_models_v2.py"]
+    files += [root / "scripts" / "fingerprint_model_outputs.py"]
     return files
 
 
 def test_new_modules_never_read_the_real_clock():
     files = _new_module_files()
-    assert len(files) >= 35, "the new modules are missing"
+    assert len(files) >= 40, "the new modules are missing"
     offenders = []
     for path in files:
         text = path.read_text(encoding="utf-8")

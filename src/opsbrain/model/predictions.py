@@ -54,3 +54,41 @@ def write_prediction_tables(pred_by_checkpoint: dict, db_path=None) -> Path:
     finally:
         con.close()
     return path
+
+
+# ---------------------------------------------------------------- variant v2 (Session 2.3b)
+
+PRED_COLUMNS_V2 = PRED_COLUMNS + ["p_rolling_r2", "rolling_r2_fallback"]
+
+
+def make_pred_frame_v2(df, scored, rolling, r2) -> pd.DataFrame:
+    """v2 predictions: the v1 columns plus the R2 (intercept-only rolling) probability and flag.
+
+    `rolling` and `r2` are (probability Series, fallback Series) pairs; NaN / None where undefined.
+    """
+    out = make_pred_frame(df, scored, rolling[0], rolling[1])
+    out["p_rolling_r2"] = r2[0]
+    out["rolling_r2_fallback"] = r2[1].astype("boolean")
+    return out[PRED_COLUMNS_V2]
+
+
+def write_v2_prediction_tables(pred_by_checkpoint: dict, db_path=None) -> Path:
+    """Add pred_A_v2 and pred_B_v2 to the predictions database. v1 tables are never touched."""
+    path = check_output_path(db_path or config.OLIST_PREDICTIONS_DB)
+    con = get_connection(path)
+    try:
+        for checkpoint, frame in pred_by_checkpoint.items():
+            con.register("incoming", frame)
+            con.execute(
+                f"CREATE OR REPLACE TABLE pred_{checkpoint}_v2 AS SELECT order_id, checkpoint_ts, "
+                "purchase_ts, role, is_late, p_raw, p_static, "
+                "CASE WHEN isnan(p_rolling) THEN NULL ELSE p_rolling END AS p_rolling, "
+                "CAST(rolling_fallback AS BOOLEAN) AS rolling_fallback, "
+                "CASE WHEN isnan(p_rolling_r2) THEN NULL ELSE p_rolling_r2 END AS p_rolling_r2, "
+                "CAST(rolling_r2_fallback AS BOOLEAN) AS rolling_r2_fallback "
+                "FROM incoming ORDER BY order_id"
+            )
+            con.unregister("incoming")
+    finally:
+        con.close()
+    return path

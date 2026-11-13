@@ -105,3 +105,31 @@ EARLY_STOPPING_ROUNDS = 100
 
 # The four roles of a frame row (see model/splits.py).
 ROLES = ["FIT", "VALID", "TEST", "NEITHER"]
+
+
+# ---------------------------------------------------------------- Variant v2 (Session 2.3b)
+# POST-HOC change, made after the v1 drift diagnostics were seen: the two marketplace-wide
+# network features describe the calendar, not the order, and shifted massively between FIT and
+# TEST. v2 removes them from the MODEL INPUTS only (feature tables and frames keep them).
+DROPPED_IN_V2 = ("network_recent_n_30d", "network_recent_late_rate_30d")
+FEATURES_A_V2 = [f for f in FEATURES_A if f not in DROPPED_IN_V2]
+FEATURES_B_V2 = [f for f in FEATURES_B if f not in DROPPED_IN_V2]
+
+VARIANTS = ("v1", "v2")
+FEATURES_BY_VARIANT = {
+    "v1": {"A": FEATURES_A, "B": FEATURES_B},
+    "v2": {"A": FEATURES_A_V2, "B": FEATURES_B_V2},
+}
+V2_VARIANT_NAME = "v2_no_network_features"
+V2_NOTE = (
+    "v2 is a POST-HOC change made after the v1 drift diagnostics were seen: the two network "
+    "features were removed from the model inputs. It is the model of record by owner decision, "
+    "whatever its TEST numbers are."
+)
+
+
+def model_features(checkpoint: str, variant: str = "v1") -> list:
+    """The model input feature list of a checkpoint and variant ('v1' or 'v2')."""
+    if variant not in FEATURES_BY_VARIANT:
+        raise ValueError(f"Unknown variant: {variant!r}")
+    return FEATURES_BY_VARIANT[variant][checkpoint]

@@ -92,3 +92,56 @@ the NULLs. They are reported on their own line in the seller-history bucket tabl
 - The rolling calibrator uses TEST-period labels that were already known before each month starts.
   That is the point of the experiment, but it means rolling-calibrated numbers are not "TEST was
   never used": they use earlier TEST labels only.
+
+## Version 2 (Session 2.3b): no network features
+
+**What changed.** v2 is the same model with TWO features removed from the model inputs:
+`network_recent_n_30d` (recent delivery volume) and `network_recent_late_rate_30d`. They are in
+`DROPPED_IN_V2` (`model/settings.py`); `FEATURES_A_V2` and `FEATURES_B_V2` are the v1 lists minus
+those names, in the same order. The feature tables and frames still contain the two columns; v2
+simply does not select them. `build_model_matrix` rejects any column outside the chosen variant's
+list. One code path serves both variants (a `variant` argument, default `"v1"`); retraining v1 with
+the shared code reproduces the v1 files byte for byte (a test checks it).
+
+**Why.** The v1 diagnostics showed that TEST AUC fell far below FIT and VALID, and that these two
+marketplace-wide features shifted massively between FIT and TEST. They describe the calendar, not
+the order, so they cannot generalise to a different period. Nothing else was removed: the seller
+history features stay because they are properties of the seller.
+
+**Post-hoc disclosure.** v2 is a POST-HOC change, made after the v1 drift diagnostics were seen.
+The owner decided, before seeing any v2 TEST result, that v2 is the model of record whatever its
+TEST numbers turn out to be. v1 results stay in `reports/olist_model_report.md` for comparison.
+
+**What stays unchanged.** Roles (FIT, VALID, TEST, NEITHER), the fixed LightGBM parameter set,
+early stopping on VALID, Platt calibration on VALID, the seed, categories from FIT only. No
+hyperparameter, window or feature-subset search.
+
+**Rolling recalibration.** The 2.3 full-Platt rolling recalibration is NOT adopted (it harmed
+ranking and did not repair the drift); it stays documented as a negative result. Session 2.3b
+adds a diagnostic of why (R1: the monthly Platt slope; a slope of zero or below reverses the
+ranking inside that month) and ONE declared alternative (R2: intercept-only; the slope stays the
+static Platt slope and only the intercept is re-estimated each month by maximum likelihood with a
+Newton iteration). R2 is adopted only under a fixed rule, written before any v2 TEST result was
+seen: for BOTH checkpoints, on TEST rows purchased from 2017-12 on, ECE(R2) < ECE(static) AND log
+loss(R2) < log loss(static) AND AUC(R2) >= AUC(static) - 0.005. The verdict is in
+`reports/olist_model_report_v2.md`. TEST data informs only this one decision.
+
+**Files.** `data/models/model_A_v2.txt`, `model_B_v2.txt`, `model_card_A_v2.json`,
+`model_card_B_v2.json` (the cards add `variant`, `dropped_features` and a post-hoc note); tables
+`pred_A_v2` and `pred_B_v2` in `data/silver/olist_predictions.duckdb` (the v1 columns plus
+`p_rolling_r2` and `rolling_r2_fallback`); `reports/olist_model_report_v2.md`; six PNG files
+`reports/figures/v2_*.png`. v1 files and tables are never modified.
+
+**How to run.**
+
+```
+.venv\Scripts\python scripts\fingerprint_model_outputs.py > data\tmp\model_outputs_before.txt
+.venv\Scripts\python scripts\fingerprint_features.py > data\tmp\fingerprint_before.txt
+.venv\Scripts\python scripts\train_models_v2.py
+.venv\Scripts\python scripts\fingerprint_model_outputs.py   # must equal the "before" output
+.venv\Scripts\python scripts\fingerprint_features.py        # must equal the "before" output
+```
+
+**Limits.** v2 is a post-hoc change; TEST was also used for the single R2 adoption decision;
+absolute probabilities are still unreliable while the late rate drifts, so use the scores mainly
+for ranking.

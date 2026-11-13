@@ -75,6 +75,14 @@ NEW_FEATURE_FILES = [
     "src/opsbrain/model/report.py",
     "scripts/run_signal_diagnostics.py",
     "scripts/train_models.py",
+    # Session 2.3b
+    "src/opsbrain/model/recal_intercept.py",
+    "src/opsbrain/model/recal_diagnostics.py",
+    "src/opsbrain/model/adoption.py",
+    "src/opsbrain/model/evaluate_v2.py",
+    "src/opsbrain/model/report_v2.py",
+    "scripts/train_models_v2.py",
+    "scripts/fingerprint_model_outputs.py",
 ]
 
 

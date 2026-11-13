@@ -8,6 +8,7 @@ import pytest
 
 from opsbrain import config
 from opsbrain.model import artifacts, splits, train
+from opsbrain.model.settings import FEATURES_BY_CHECKPOINT
 
 MODEL_FILES_SCAN = ["src/opsbrain/model", "scripts"]
 
@@ -66,7 +67,7 @@ def test_model_card_content(trained, folder):
     _, result = trained
     card = artifacts.save_artifacts(result, folder)
     assert card["checkpoint"] == "A" and card["n_trees"] == result.best_iteration
-    assert card["features"] == train.FEATURES_BY_CHECKPOINT["A"]
+    assert card["features"] == FEATURES_BY_CHECKPOINT["A"]
     assert card["category_maps"] == result.category_maps
     assert card["role_counts"] == result.role_counts
     assert card["platt_intercept"] == result.platt.intercept
