@@ -3,7 +3,7 @@
 Every other file imports its paths from here, so nothing is hard-coded elsewhere.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 # The project root is found from the location of THIS file, never from the current folder.
@@ -102,3 +102,19 @@ RECAL_MIN_POSITIVES = 100
 
 # Number of equal-frequency bins for the calibration error and the reliability table.
 CALIBRATION_BINS = 10
+
+# ---------------------------------------------------------------- Operations (Session 2.4)
+# The cost settings live in a config file (never hidden numbers in the code).
+CONFIGS_DIR = PROJECT_ROOT / "configs"
+COSTS_CONFIG_PATH = CONFIGS_DIR / "ops_costs.toml"
+
+# Day-block bootstrap for the 95% confidence intervals (resample whole days with replacement).
+BOOTSTRAP_REPS = 1000
+BOOTSTRAP_SEED = 42
+
+# Black Friday 2017 stress report. All windows are inside the TEST period, so Black Friday was
+# never seen in training. Windows are inclusive dates and are matched to the DECISION day.
+BLACK_FRIDAY_DATE = date(2017, 11, 24)
+PRE_WINDOW = (date(2017, 11, 1), date(2017, 11, 19))
+BF_WINDOW = (date(2017, 11, 20), date(2017, 11, 30))
+POST_WINDOW = (date(2017, 12, 1), date(2017, 12, 31))

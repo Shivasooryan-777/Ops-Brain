@@ -1,0 +1,24 @@
+# Cost settings for the operations layer (Session 2.4). All values are ASSUMPTIONS that the owner
+# can change. Results are always shown at half and double (sensitivity_multipliers).
+# The cost of a missed late order is NOT typed here: it is derived from the data (review scores).
+
+# Cost units. The effort of handling one unnecessary flag.
+false_alarm_cost = 1.0
+
+# ASSUMPTION: one unhappy customer costs 20 times one flag.
+unhappy_customer_cost = 20.0
+
+# A review of 1 or 2 stars counts as unhappy.
+unhappy_score_max = 2
+
+# Share of the missed-late cost avoided when a late order is flagged. 1.0 = upper bound
+# (business rule 6.6b: we cannot prove that actions reduce lateness).
+rescue_rate = 1.0
+rescue_rates_shown = [1.0, 0.5, 0.25]
+
+# Both costs are multiplied by these (half, as-is, double): 9 combinations.
+sensitivity_multipliers = [0.5, 1.0, 2.0]
+
+# How many orders the team can handle per day.
+capacity_n_values = [10, 25, 50]
+capacity_n_default = 25

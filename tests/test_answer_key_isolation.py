@@ -83,6 +83,18 @@ NEW_FEATURE_FILES = [
     "src/opsbrain/model/report_v2.py",
     "scripts/train_models_v2.py",
     "scripts/fingerprint_model_outputs.py",
+    # Session 2.4
+    "src/opsbrain/model/costs.py",
+    "src/opsbrain/model/policies.py",
+    "src/opsbrain/model/ops_data.py",
+    "src/opsbrain/model/ops_eval.py",
+    "src/opsbrain/model/fairness.py",
+    "src/opsbrain/model/stress.py",
+    "src/opsbrain/model/serving.py",
+    "src/opsbrain/model/report_ops.py",
+    "scripts/run_ops_report.py",
+    "scripts/explain_order.py",
+    "scripts/benchmark_one_order.py",
 ]
 
 
