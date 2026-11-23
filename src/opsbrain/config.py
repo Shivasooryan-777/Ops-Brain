@@ -118,3 +118,7 @@ BLACK_FRIDAY_DATE = date(2017, 11, 24)
 PRE_WINDOW = (date(2017, 11, 1), date(2017, 11, 19))
 BF_WINDOW = (date(2017, 11, 20), date(2017, 11, 30))
 POST_WINDOW = (date(2017, 12, 1), date(2017, 12, 31))
+
+# ---------------------------------------------------------------- App database (Session 3.1)
+# The SQLite file for the audit log and the users (git-ignored through data/ and *.sqlite).
+APP_DB_PATH = PROJECT_ROOT / "data" / "app" / "opsbrain_app.sqlite"
