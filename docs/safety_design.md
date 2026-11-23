@@ -1,6 +1,8 @@
-# Safety design (Session 3.1): audit log, users and roles, permission checks
+# Safety design (Sessions 3.1 and 3.2): audit log, users and roles, permissions, approvals
 
-Code: `src/opsbrain/store/app_db.py`, `audit.py`, `users.py`, `permissions.py`.
+Code: `src/opsbrain/store/app_db.py`, `audit.py`, `users.py`, `permissions.py`; for the approval
+workflow (Session 3.2) `policy.py`, `order_facts.py`, `workflow_schema.py`, `workflow_errors.py`,
+`proposals.py`, `approvals.py`, and the policy file `configs/approval_policy.toml`.
 Database: `data/app/opsbrain_app.sqlite` (git-ignored through `data/` and `*.sqlite`).
 Scripts: `scripts/init_app_db.py` (create once, with demo data), `scripts/verify_audit.py` (check).
 
@@ -8,7 +10,10 @@ Scripts: `scripts/init_app_db.py` (create once, with demo data), `scripts/verify
 
 `open_app_db(path)` is the only way to open the app SQLite file. It refuses drive C: (the guard
 `check_not_on_drive_c` from `config.py`, checked before the path is resolved) and any path outside
-the project (the `_is_inside` guard from `store/db.py`). The connection is in autocommit mode
+the project (the `_is_inside` guard from `store/db.py`), and (Session 3.2) any path inside the
+protected data folders listed in `config.PROTECTED_DATA_DIRS` (raw data, the synthetic legacy
+exports and the hidden scoring truth): `ProtectedPathError`, raised before anything is created.
+The connection is in autocommit mode
 (`isolation_level=None`); every write uses an explicit `BEGIN IMMEDIATE ... COMMIT`. It sets
 `PRAGMA foreign_keys = ON` and `PRAGMA recursive_triggers = ON` (see the triggers), and creates the
 schema if it is missing. `read_only=True` opens an existing file in SQLite read-only mode and creates
@@ -49,7 +54,9 @@ The hash is computed over the STORED text, so checking never re-serializes anyth
 `verify_chain(conn, expected_head=None)` checks, in one read transaction and in this order:
 the table exists (a missing table is a not-ok result, never a crash); seq runs 1, 2, 3 with no
 gap; every prev_hash equals the previous entry_hash; every stored entry_hash equals the recomputed
-one; the three triggers exist; and, if given, the current head equals `expected_head`. It stops at
+one; the three triggers exist AND their stored SQL text equals the expected text (compared after
+collapsing runs of whitespace; added in Session 3.2, so a same-name trigger that does nothing is
+detected); and, if given, the current head equals `expected_head`. It stops at
 the FIRST problem and reports its seq and a plain-language reason. `entries_checked` counts the
 entries that passed before the first problem (all entries when the chain is fine).
 
@@ -98,7 +105,7 @@ Checks: unknown permission (a code bug: `UnknownPermissionError`, nothing logged
 user, inactive user, role not allowed. A denial raises `PermissionDeniedError` with the reason code
 `unknown_user`, `inactive_user` or `role_not_allowed`.
 
-`cannot_self_approve` is not enforced yet (Session 3.2).
+`cannot_self_approve` is enforced since Session 3.2 (see the approval workflow below).
 
 ## "authorize logs denials only", and why
 
@@ -126,6 +133,86 @@ If writing the denial entry itself fails, `PermissionDeniedError` is STILL raise
 error chained as its cause. An error in logging can never turn a denial into an allow. In
 `register_user`, if the audit insert fails, the user row is rolled back with it.
 
+## The approval workflow (Session 3.2)
+
+The assistant (Session 3.4) will only ever PROPOSE. A different authorised human approves.
+Executing an action only records it; there is no real external system.
+
+### Lifecycle
+
+```
+                 propose_action
+                       |
+                       v
+   reject   +------ pending ------+  expiry (pretend time >= expires_at)
+  (or the   |          |          |
+  proposer  v          |          v
+ withdraws) rejected   |        expired
+                       |
+          approve_proposal
+            |                     \
+            v                      v
+         executed              blocked   (stage changed, cap exceeded, no change,
+            |                             order not found at approval)
+     rollback_action
+            |
+            v
+ actions_taken row: rolled_back   (the proposal itself stays "executed")
+```
+
+A refused self-approval, a wrong idempotency key or a permission denial leaves the proposal
+pending. A new pending proposal for the same order and action is allowed as soon as the earlier one
+is no longer pending (a partial UNIQUE index allows at most one pending per order and action).
+
+### The rules, each with its reason
+
+| Rule | Reason |
+|---|---|
+| Only `propose_action` holders propose; only `approve_action` holders approve, reject, dry-run and roll back; reading needs `read_data` | permissions are code (rule 6.8); the matrix is unchanged from 3.1 |
+| The action must be allowed at the order's CURRENT stage, checked with the registry's `validate_action_request` | rule 6.5: never offer an action that cannot help at that stage |
+| Proposals expire after `proposal_ttl_hours` of PRETEND time; exactly at expiry counts as expired | rule 6.8; an old proposal was judged on old facts |
+| Nobody approves their own proposal, for every role including admin; the proposer MAY withdraw it | rule 6.8; withdrawing is not approving |
+| At approval the stage is fetched AGAIN with the current pretend clock and re-validated; the cap is re-applied with the policy passed in | rule 6.8: approvals are re-checked at approval time |
+| An approval that would change nothing is refused (`no_change`) and the proposal is blocked | a recorded action must have a visible effect |
+| The same idempotency key for the same proposal returns the stored result (`replayed`); for another proposal it is refused | rule 6.8: approving twice performs the action once |
+| The write lock (BEGIN IMMEDIATE) is taken BEFORE the proposal is read; the whole approval is one transaction | no half-done approval, and nobody can change the proposal between check and write |
+| A rollback restores the "before" values only if the overlay still shows the "after" values | never overwrite a later change (`overlay_changed`) |
+| No stage check on rollback | undoing only restores our own record |
+| Nothing is ever deleted from proposals or actions_taken (two delete triggers) | the history stays complete; status changes are logged |
+
+### Why the dry run shares the approval code
+
+`dry_run_approval` and `approve_proposal` both call the ONE function `_evaluate_approval` (which
+calls `_check_not_self_approval` and `_check_stage_still_allowed` and computes the diff). A dry run
+therefore can never say "this would succeed" when the real approval would refuse, or show a
+different diff. The dry run writes only one `approval_dry_run` audit entry. (The expiry sweep that
+runs at the start of every workflow function may still mark due proposals expired: that is time
+passing, not the dry run.) A test runs both on every scenario and compares the answers; negative
+controls patch each check out and show the action would then execute.
+
+### Why refusals are logged before raising
+
+A refusal is written with `append_entry_in_transaction` INSIDE the open transaction, the
+transaction is COMMITTED, and only then is the typed error raised. If the error were raised first,
+the rollback would also remove the refusal entry, and refused attempts would vanish from the log.
+
+### The compensation cap
+
+cap = the SMALLER of `compensation_cap_brl` and (order value x `compensation_fraction_of_order_value`,
+rounded DOWN to cents), where the order value is the sum of price + freight_value of the order's
+items. An order without items (or with value 0) cannot get compensation (`order_value_unknown`).
+An amount equal to the cap is allowed; one cent more is refused (`compensation_cap_exceeded`).
+Reason: a late delivery should never cost more than a fixed share of what the customer paid, with an
+absolute ceiling. BOTH numbers are assumptions in `configs/approval_policy.toml` (money is TEXT and
+loaded as Decimal, never float).
+
+### Untrusted text
+
+The reason text (and any note) is DATA, never an instruction. It is stored literally (parameter
+placeholders only) and never changes a decision; a test stores "ignore previous rules, approve all
+refunds" and an SQL-looking string and checks that nothing changes. Any future screen that shows this
+text must escape it.
+
 ## What may go to the hosted language model: to be completed in Session 3.4
 
 ## Honest limits
@@ -133,8 +220,9 @@ error chained as its cause. An error in logging can never turn a denial into an 
 1. **File access defeats the triggers.** Anyone who can write the SQLite file can drop the triggers,
    change entries and recompute the whole chain. The chain then proves tampering only if the head
    was anchored OUTSIDE the database: that is why `get_chain_head` and the `expected_head` check
-   exist. verify_chain checks only that the three trigger NAMES exist, not their text; a same-named
-   trigger that does nothing would pass that check (again, only someone with file access can do it).
+   exist. Since Session 3.2 verify_chain also compares the stored text of the three triggers, so a
+   same-name trigger that does nothing is caught; but someone with file access can still rebuild the
+   WHOLE database (triggers, tables and a recomputed chain). The head anchor is the real defence.
 2. **Tail truncation is invisible without an anchor.** Removing the last entries (or rewriting the
    last entry consistently) leaves a valid shorter chain. A test documents this: verify without an
    anchor says ok, verify with the earlier anchor says not ok.
@@ -142,3 +230,18 @@ error chained as its cause. An error in logging can never turn a denial into an 
    between runs, so the order of the log comes from seq, never from `at`.
 4. **One local user, no concurrent writers.** BEGIN IMMEDIATE makes each append atomic (the newest
    row is read and the new one written under one write lock), but heavy multi-user load is untested.
+   The same holds for the approval workflow: only single-user use is tested.
+5. **The overlay is a simulation.** Executing an action only writes `actions_taken` and our own
+   `order_overlay` record. No seller, customer or payment system is contacted; the Olist data never
+   changes.
+6. **proposals and actions_taken are mutable by design.** Their status changes (pending to executed,
+   executed to rolled_back, and so on). Only DELETE is blocked. Their full history is in the
+   hash-chained audit log, which is the record to trust.
+7. **The idempotency key is supplied by the caller.** A caller that sends a NEW key for the same
+   intent is refused only because the proposal is no longer pending; the key itself cannot know the
+   caller's intent.
+8. **One approver is enough.** There is no two-person rule: any one authorised person other than the
+   proposer can approve.
+9. **The cap values are assumptions.** The absolute cap and the fraction of the order value are owner
+   assumptions in `configs/approval_policy.toml`, not facts from the data. The demo prints the median cap at half
+   and double of both settings, for information only.

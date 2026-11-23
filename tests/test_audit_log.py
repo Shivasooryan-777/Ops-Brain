@@ -56,12 +56,18 @@ def test_schema_and_triggers_exist_and_create_schema_is_idempotent(conn):
         rows = conn.execute("SELECT name FROM sqlite_master WHERE type = ?", (kind,)).fetchall()
         return {r[0] for r in rows}
 
+    def audit_triggers():
+        # Session 3.2 (owner-approved): only the triggers ON audit_log are compared, because the
+        # workflow tables now add their own delete triggers to the same database.
+        sql = "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'audit_log'"
+        return {r[0] for r in conn.execute(sql).fetchall()}
+
     assert {"audit_log", "users"} <= names("table")
-    assert names("trigger") == {"audit_no_update", "audit_no_delete", "audit_insert_in_order"}
+    assert audit_triggers() == {"audit_no_update", "audit_no_delete", "audit_insert_in_order"}
     add(conn, 3)
     create_schema(conn)
     create_schema(conn)
-    assert names("trigger") == {"audit_no_update", "audit_no_delete", "audit_insert_in_order"}
+    assert audit_triggers() == {"audit_no_update", "audit_no_delete", "audit_insert_in_order"}
     assert count_rows(conn) == 3
     assert audit.verify_chain(conn).ok
 

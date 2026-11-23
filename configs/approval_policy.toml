@@ -1,0 +1,13 @@
+# Approval policy for the human-approval workflow (Session 3.2).
+# All values are ASSUMPTIONS that the owner can change. Money values are TEXT so that they are
+# read as exact decimals (never as floating-point numbers).
+
+# A proposal that nobody approved within this many hours (pretend time) expires. 1 to 720.
+proposal_ttl_hours = 24
+
+# ASSUMPTION: the largest compensation for one order, in BRL, whatever the order value.
+compensation_cap_brl = "50.00"
+
+# ASSUMPTION: compensation is also at most this share of what the customer paid
+# (items plus freight). Greater than 0 and at most 1.
+compensation_fraction_of_order_value = "0.25"

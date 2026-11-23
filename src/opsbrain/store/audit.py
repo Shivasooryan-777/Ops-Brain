@@ -266,10 +266,31 @@ def _table_exists(conn) -> bool:
     return row is not None
 
 
-def _triggers_present(conn) -> bool:
-    names = conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'").fetchall()
-    found = {row[0] for row in names}
-    return all(name in found for name in TRIGGER_NAMES)
+def _collapse_spaces(text: str) -> str:
+    """Replace every run of spaces, tabs and line breaks by one space."""
+    return " ".join(text.split())
+
+
+def _expected_trigger_texts() -> dict:
+    """The text SQLite stores for each audit trigger (it drops "IF NOT EXISTS"), spaces collapsed."""
+    expected = {}
+    for statement in SCHEMA_STATEMENTS[1:]:  # the three triggers come after the table
+        stored_form = statement.replace("CREATE TRIGGER IF NOT EXISTS", "CREATE TRIGGER", 1)
+        name = stored_form.split()[2]
+        expected[name] = _collapse_spaces(stored_form)
+    return expected
+
+
+def _trigger_problem(conn) -> str:
+    """'' if the three triggers exist with the expected text; otherwise a plain reason."""
+    rows = conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").fetchall()
+    found = {name: sql for name, sql in rows}
+    for name, expected_text in _expected_trigger_texts().items():
+        if name not in found:
+            return "one or more of the three protecting triggers is missing."
+        if _collapse_spaces(found[name] or "") != expected_text:
+            return f"the trigger {name} exists but its text was changed (it may not protect)."
+    return ""
 
 
 def _first_chain_problem(rows) -> tuple:
@@ -292,14 +313,16 @@ def _first_chain_problem(rows) -> tuple:
 def verify_chain(conn, expected_head=None) -> VerifyResult:
     """Check the whole chain in ONE read transaction and stop at the FIRST problem.
 
-    Order: table exists, seq has no gap, prev_hash links, stored hashes, the three triggers,
+    Order: table exists, seq has no gap, prev_hash links, stored hashes, the three triggers
+    (present AND with the expected text, so a same-name trigger that does nothing is found),
     and (if given) the head equals expected_head = (seq, entry_hash) written down earlier.
     """
     if conn.in_transaction:
         raise AuditTransactionError("verify_chain opens its own read transaction.")
     conn.execute("BEGIN")
     try:
-        triggers_ok = _triggers_present(conn)
+        trigger_problem = _trigger_problem(conn)
+        triggers_ok = trigger_problem == ""
         if not _table_exists(conn):
             return VerifyResult(
                 ok=False, entries_checked=0, first_bad_seq=None,
@@ -313,7 +336,7 @@ def verify_chain(conn, expected_head=None) -> VerifyResult:
 
     checked, bad_seq, reason = _first_chain_problem(rows)
     if bad_seq is None and not triggers_ok:
-        reason = "one or more of the three protecting triggers is missing."
+        reason = trigger_problem
     elif bad_seq is None and expected_head is not None:
         expected_seq, expected_hash = expected_head
         if (head_seq, head_hash) != (expected_seq, expected_hash):

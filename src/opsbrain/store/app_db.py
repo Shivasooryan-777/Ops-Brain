@@ -11,15 +11,24 @@ from pathlib import Path
 from opsbrain import config
 from opsbrain.store import audit, users
 from opsbrain.store.db import _is_inside
+from opsbrain.store.workflow_schema import create_workflow_schema
+
+
+class ProtectedPathError(ValueError):
+    """The app database may not be placed inside a protected data folder."""
 
 
 def _checked_path(db_path) -> Path:
-    """The resolved path, after refusing drive C: and anything outside the project."""
+    """The resolved path, after refusing drive C:, anything outside the project, and the
+    protected data folders (raw data, synthetic exports, hidden truth). Nothing is created."""
     # Check the drive BEFORE resolving, so nothing on C: is ever looked at.
     config.check_not_on_drive_c(Path(db_path).absolute())
     path = Path(db_path).resolve()
     if not _is_inside(path, config.PROJECT_ROOT):
         raise ValueError(f"Refusing to open {path}: it is outside the project folder.")
+    for folder in config.PROTECTED_DATA_DIRS:
+        if _is_inside(path, folder.resolve()):
+            raise ProtectedPathError(f"Refusing to open {path}: it is in a protected folder.")
     return path
 
 
@@ -31,6 +40,7 @@ def create_schema(conn) -> None:
     try:
         for statement in audit.SCHEMA_STATEMENTS + users.SCHEMA_STATEMENTS:
             conn.execute(statement)
+        create_workflow_schema(conn)  # proposals, actions taken, overlay (Session 3.2)
         conn.execute("COMMIT")
     except BaseException:
         if conn.in_transaction:

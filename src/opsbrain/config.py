@@ -122,3 +122,11 @@ POST_WINDOW = (date(2017, 12, 1), date(2017, 12, 31))
 # ---------------------------------------------------------------- App database (Session 3.1)
 # The SQLite file for the audit log and the users (git-ignored through data/ and *.sqlite).
 APP_DB_PATH = PROJECT_ROOT / "data" / "app" / "opsbrain_app.sqlite"
+
+# ---------------------------------------------------------------- Approvals (Session 3.2)
+# The approval policy (proposal expiry and the compensation cap). Values are assumptions.
+APPROVAL_POLICY_PATH = CONFIGS_DIR / "approval_policy.toml"
+# The demo database of the approval workflow (a separate file from APP_DB_PATH).
+DEMO_APPROVALS_DB_PATH = PROJECT_ROOT / "data" / "app" / "opsbrain_demo_3_2.sqlite"
+# Folders the app database may never be placed in (raw data, synthetic exports, hidden truth).
+PROTECTED_DATA_DIRS = (RAW_DIR, LEGACY_DIR, ANSWER_KEY_DIR)
