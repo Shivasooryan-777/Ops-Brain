@@ -25,13 +25,20 @@ MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,80}$")
 
 
 class ToolCallRequest(BaseModel):
-    """One tool call the model asked for. The id may be missing; arguments are raw JSON text."""
+    """One tool call the model asked for. The id may be missing; arguments are raw JSON text.
+
+    provider_data: opaque extra data that some models add to a tool call and need back,
+    unchanged, when the tool call is replayed in the next request of the same turn. The agent
+    layer never looks inside it, never logs it and never shows it; only the model wrapper knows
+    what it holds. None when the model sent nothing extra.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     id: str | None = None
     name: str
     arguments_json: str
+    provider_data: dict | None = None
 
 
 class LLMTurn(BaseModel):

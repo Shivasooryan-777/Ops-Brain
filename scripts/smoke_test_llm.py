@@ -120,13 +120,25 @@ def print_answer(question, answer) -> None:
         print("--- hint: run with --ping-only to see whether it is a rate limit, auth or timeout.")
 
 
-def run_questions(conn, clock, llm, args, secrets=()) -> None:
+def print_provider_error(llm) -> None:
+    """Real mode only: the wrapper's cleaned error details (never the key, URL path or body)."""
+    info = getattr(llm, "last_error", None)
+    if info is None:
+        print("provider error: none recorded (the problem was not reported by the provider)")
+        return
+    print(f"provider error: {info.error_class} status={info.http_status} detail={info.detail}")
+
+
+def run_questions(conn, clock, llm, args, secrets=(), show_provider_errors=False) -> None:
     deps = ToolDeps(data=SilverDataAccess(), lookup=silver_order_facts, policy=load_policy())
     limits = AssistantLimits(session_call_budget=args.max_calls)
     assistant = Assistant(conn, clock, llm, deps, limits, secrets_to_block=secrets)
     questions = [args.question] if args.question else list(DEFAULT_QUESTIONS)
     for question in questions:
-        print_answer(question, assistant.ask(args.user, question))
+        answer = assistant.ask(args.user, question)
+        print_answer(question, answer)
+        if show_provider_errors and answer.status in ("llm_unavailable", "error"):
+            print_provider_error(llm)
 
 
 def finish(conn) -> int:
@@ -180,6 +192,7 @@ def ping(llm) -> bool:
     except LLMError as error:
         print(f"Ping failed: {error}")
         print(f"Hint: {HINTS.get(error.kind, 'Try again later.')}")
+        print_provider_error(llm)
         return False
     print(f"Ping reply: {(reply.content or '')[:200]!r}")
     print(f"Ping tokens: {reply.prompt_tokens} in, {reply.completion_tokens} out")
@@ -229,7 +242,8 @@ def run_real(args, env) -> int:
     if conn is None:
         return 1
     try:
-        run_questions(conn, clock, llm, args, secrets=(settings.api_key.get_secret_value(),))
+        run_questions(conn, clock, llm, args, secrets=(settings.api_key.get_secret_value(),),
+                      show_provider_errors=True)  # fmt: skip
         return finish(conn)
     finally:
         conn.close()

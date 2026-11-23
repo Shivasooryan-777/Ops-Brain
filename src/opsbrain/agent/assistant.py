@@ -207,8 +207,13 @@ def _echo(call, call_id) -> dict:
     name = call.name if TOOL_NAME_SHAPE.match(call.name or "") else "unknown_tool"
     args = call.arguments_json
     small = len(args) <= ECHO_ARGS_MAX_CHARS and isinstance(_json_or_none(args), dict)
-    return {"id": call_id, "type": "function",
-            "function": {"name": name, "arguments": args if small else "{}"}}  # fmt: skip
+    echoed = {"id": call_id, "type": "function",
+              "function": {"name": name, "arguments": args if small else "{}"}}  # fmt: skip
+    # Opaque data the model sent with this call goes back with it, untouched (the model
+    # wrapper turns it into the provider's own field). No key at all when there is none.
+    if call.provider_data is not None:
+        echoed["provider_data"] = call.provider_data
+    return echoed
 
 
 def repair_message(failed: list, ungrounded: list) -> str:

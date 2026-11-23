@@ -221,6 +221,50 @@ the offline demo use it; every 3.4 test module also blocks sockets (`tests/suppo
 `--offline` runs the same flow with a FakeLLM that answers from the real tool results, a fresh
 `data/app/opsbrain_offline_3_4.sqlite`, no `.env`, no network and no key.
 
+## Provider data on tool calls (thought signatures) (Session 3.4b)
+
+**What it is.** Some models attach a small opaque value to every tool call they make. Gemini 3
+models call it a "thought signature": a coded summary of the model's own reasoning. We cannot
+read it and do not need to.
+
+**Why it must go back.** When the assistant sends the next request of the same turn, it replays
+the model's tool call (the assistant message with `tool_calls`) followed by the tool result.
+Such models require each replayed tool call to carry its signature back UNCHANGED; without it the
+provider refuses the request with a 4xx error. The first real smoke test showed exactly this: the
+first call (choosing the tool) worked and the second call (replaying it) failed.
+
+**How the code keeps it without understanding it.**
+1. The model wrapper (`src/opsbrain/llm/llm_client.py`) reads the provider's non-standard field
+   (for Gemini `extra_content`, kept by the SDK in `model_extra`) and stores a plain copy as
+   `ToolCallRequest.provider_data = {"extra_content": ...}` (None when there is none).
+2. The assistant copies `provider_data`, untouched, into the replayed tool-call dict, also when it
+   replaced a bad tool name, bad arguments or a bad id. With no provider data there is no key.
+3. When sending, the wrapper works on a COPY of the messages and moves `provider_data` back into
+   the provider's own field, so the key `provider_data` never reaches the provider.
+
+The field name is provider-specific and only the wrapper knows it; the agent layer treats the
+value as an opaque blob. It only matters inside one turn's tool loop: history sends only
+questions and final answers. It is never written to the audit log, the answer, the footer or any
+document, it is never cut or changed, and it is not scanned for forbidden keys (it is opaque model
+output); every other gate rule is unchanged.
+
+**The "provider error" line.** The typed errors keep their generic messages (and the audit log
+keeps only the type name). For diagnosis, the wrapper also keeps `last_error`: the provider's
+exception class, the HTTP status and the provider's own message, cleaned (the key value,
+key-shaped strings and control characters removed, cut to 400 characters). It is reset after a
+successful call. In real mode the smoke script prints one extra line after a failed ping, and
+after any question with status llm_unavailable or error:
+
+```
+provider error: <exception class> status=<HTTP status or None> detail=<cleaned provider message>
+```
+
+Read it like this: the class says what kind of failure it was (for example BadRequestError,
+RateLimitError, AuthenticationError), the status is the HTTP code (400 = the request itself was
+refused, 401/403 = the key, 429 = rate limit, 5xx = the provider), and the detail is the
+provider's own explanation. "none recorded" means the problem was not reported by the provider
+(for example the data-minimisation gate stopped the turn). The offline mode never prints it.
+
 ## Known provider-compatibility risks (untested until the owner's smoke test)
 
 - **Tool-schema keywords.** Providers accept different JSON Schema subsets; we send only the small
