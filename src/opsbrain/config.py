@@ -136,3 +136,29 @@ PROTECTED_DATA_DIRS = (RAW_DIR, LEGACY_DIR, ANSWER_KEY_DIR)
 TOOL_MAX_ROWS = 50
 # The demo database of the tool layer (a separate file from the other app databases).
 DEMO_TOOLS_DB_PATH = PROJECT_ROOT / "data" / "app" / "opsbrain_demo_3_3.sqlite"
+
+# ---------------------------------------------------------------- Assistant (Session 3.4)
+# Limits of one assistant turn (one question and its answer).
+LLM_MAX_MODEL_CALLS_PER_TURN = 6  # calls to the language model, including one repair
+LLM_MAX_TOOL_CALLS_PER_STEP = 3  # tool calls handled from ONE model reply
+LLM_MAX_TOOL_CALLS_PER_TURN = 8  # tool calls handled in the whole turn
+LLM_QUESTION_MAX_CHARS = 1000  # a question is 1 to this many characters after trimming
+LLM_HISTORY_MAX_TURNS = 6  # earlier turns (question + final answer only) sent with a question
+# The model wrapper's settings for every call.
+LLM_TIMEOUT_SECONDS = 60
+LLM_MAX_RETRIES = 2
+LLM_MAX_OUTPUT_TOKENS = 800
+LLM_TEMPERATURE = 0
+# The most model calls one assistant session may make (the caller may choose another number).
+LLM_SESSION_CALL_BUDGET_DEFAULT = 150
+# The checked answer text may be at most this long; tool strings sent to the model are cut here.
+ANSWER_MAX_CHARS = 2000
+TOOL_STRING_MAX_CHARS = 500
+# The only hosts the model wrapper may talk to. Plain http is allowed ONLY for the loopback hosts
+# (a local model on this laptop); every other host must use https.
+LLM_REMOTE_HOSTS = ("generativelanguage.googleapis.com", "api.groq.com")
+LLM_LOOPBACK_HOSTS = ("localhost", "127.0.0.1")
+LLM_ALLOWED_HOSTS = LLM_REMOTE_HOSTS + LLM_LOOPBACK_HOSTS
+# App databases of the smoke test (owner, real key) and of its offline mode (no network).
+SMOKE_DB_PATH = PROJECT_ROOT / "data" / "app" / "opsbrain_smoke_3_4.sqlite"
+OFFLINE_DB_PATH = PROJECT_ROOT / "data" / "app" / "opsbrain_offline_3_4.sqlite"

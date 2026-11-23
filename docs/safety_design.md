@@ -1,4 +1,4 @@
-# Safety design (Sessions 3.1 to 3.3): audit log, users and roles, permissions, approvals, tools
+# Safety design (Sessions 3.1 to 3.4): audit log, users and roles, permissions, approvals, tools, assistant
 
 Code: `src/opsbrain/store/app_db.py`, `audit.py`, `users.py`, `permissions.py`; for the approval
 workflow (Session 3.2) `policy.py`, `order_facts.py`, `workflow_schema.py`, `workflow_errors.py`,
@@ -234,7 +234,49 @@ data and actions through `agent/dispatcher.run_tool` and its seven fixed tools.
 - **As of the pretend now.** Every order view is built by `agent/asof.order_view`, which hides
   anything later than the pretend now except the promised delivery date.
 
-## What may go to the hosted language model: to be completed in Session 3.4
+## What may go to the hosted language model (Session 3.4)
+
+Details of the loop: `docs/assistant.md`. The model wrapper `src/opsbrain/llm/llm_client.py` is
+the only module that talks to the network, and only to the hosts in `config.LLM_ALLOWED_HOSTS`
+(https; plain http only for localhost / 127.0.0.1).
+
+**What may be sent** (and nothing else):
+- the system prompt (rules and the pretend date only);
+- the user's question (at most `LLM_QUESTION_MAX_CHARS` characters);
+- the bounded history: at most `LLM_HISTORY_MAX_TURNS` earlier questions and final answers;
+- the tool results of the current turn, inside the untrusted-data envelope: at most
+  `TOOL_MAX_ROWS` rows per call and only the fields in the field inventory of `docs/tools.md`,
+  strings cut to `TOOL_STRING_MAX_CHARS`, the proposer id left out;
+- the seven sanitized tool schemas.
+
+**What is never sent:** whole tables, secrets or keys, audit rows, user ids, roles, customer ids,
+payment data or review data. A code gate checks every outgoing call for forbidden keys
+(customer_id, customer_unique_id, review, payment, zip, user_id, role, api_key, audit), for any
+value in `secrets_to_block` and for the acting user's id; if one is found the call is not made.
+
+**Only public, anonymised Olist data and our own fake data are ever sent** (demo users, synthetic
+values). The Indian-style legacy layer is never reachable through the tools.
+
+**Honest limit.** Free-tier providers may use prompts and answers to improve their products and may
+keep them. The owner must read the chosen provider's CURRENT terms before the first real call. A
+real customer's or a real person's data must never be sent to a hosted model; a local model
+(Ollama on localhost) is the only acceptable route for such data, and even then only after review.
+
+### Defence in layers (including the assistant layer)
+
+| Layer | Where | What it stops |
+|---|---|---|
+| Fixed tool allowlist | `agent/dispatcher.py` (seven tools) | any other action or free-form query |
+| Permissions in code | `store/permissions.authorize`, called by the assistant and every tool | an unknown, inactive or read-only user acting |
+| Identity from code | `run_tool(user_id=...)` set by the assistant, never by the model | a model claiming to be someone else |
+| Schema validation | frozen Pydantic models with `extra="forbid"` | invented fields, oversized limits, bad values |
+| Propose-only | `propose_action` creates a pending proposal; no approve, reject or rollback is reachable | the assistant changing anything |
+| Human approval | `store/approvals.py`, a different authorised human, re-checked at approval | self-approval, stale approvals |
+| Untrusted-data envelope | `agent/prompts.py` | data text posing as instructions or delimiters |
+| Data-minimisation gate | `agent/assistant.py` | ids, roles, secrets and personal fields leaving the system |
+| Output checks + one repair | `agent/output_checks.py` | invented numbers, claims of approval or execution, keys, very long text |
+| Logging, fail closed | one `assistant_turn` entry per turn (plus the tool entries) | an answer that is not in the audit log |
+| Budget and limits | `AssistantLimits`, `LLM_MAX_*` constants | runaway loops and quota use |
 
 ## Honest limits
 
