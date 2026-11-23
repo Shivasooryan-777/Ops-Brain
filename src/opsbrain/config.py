@@ -130,3 +130,9 @@ APPROVAL_POLICY_PATH = CONFIGS_DIR / "approval_policy.toml"
 DEMO_APPROVALS_DB_PATH = PROJECT_ROOT / "data" / "app" / "opsbrain_demo_3_2.sqlite"
 # Folders the app database may never be placed in (raw data, synthetic exports, hidden truth).
 PROTECTED_DATA_DIRS = (RAW_DIR, LEGACY_DIR, ANSWER_KEY_DIR)
+
+# ---------------------------------------------------------------- Typed tools (Session 3.3)
+# The most rows any tool may return. A request above it is refused, never silently cut.
+TOOL_MAX_ROWS = 50
+# The demo database of the tool layer (a separate file from the other app databases).
+DEMO_TOOLS_DB_PATH = PROJECT_ROOT / "data" / "app" / "opsbrain_demo_3_3.sqlite"
