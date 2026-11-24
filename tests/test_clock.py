@@ -100,7 +100,8 @@ CLOCK_PATTERNS_TIME_STRICT = [
     r"\bfrom\s+time\s+import\b",
 ]
 CLOCK_PATTERNS = CLOCK_PATTERNS_BASE + CLOCK_PATTERNS_TIME_ALWAYS + CLOCK_PATTERNS_TIME_STRICT
-PERF_COUNTER_ALLOWED = {"scripts/benchmark_one_order.py", "tests/test_one_order_speed.py"}
+PERF_COUNTER_ALLOWED = {"scripts/benchmark_one_order.py", "tests/test_one_order_speed.py",
+                        "scripts/run_golden_eval.py"}  # fmt: skip
 
 
 def find_clock_offenders(text: str, allow_perf_counter: bool = False) -> list:
