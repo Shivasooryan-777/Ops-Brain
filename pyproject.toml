@@ -2,6 +2,9 @@
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "--basetemp=.pytest_tmp"
+markers = [
+    "slow: tests that take 20 seconds or more; still run by default",
+]
 
 [tool.ruff]
 line-length = 100

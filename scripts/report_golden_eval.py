@@ -57,9 +57,13 @@ def main(argv=None, runs_root=None, reports_dir=None, golden_path=None, human_pa
             print(f"No results found: {results}")
             return 1
         document = load_golden(golden_path or runner.GOLDEN_PATH)
+        report.check_golden_hash(meta, document)
         target = report_target(args.run_name, meta["mode"], reports_dir)
     except (runner.RunError, GoldenFileError) as error:
-        print(f"Stopped: {error}")
+        if str(error) == report.GOLDEN_CHANGED_TEXT:
+            print(report.GOLDEN_CHANGED_TEXT)
+        else:
+            print(f"Stopped: {error}")
         return 1
     latest = runner.read_results(results)
     human = report.load_human_summary(human_path or report.HUMAN_SCORED_PATH)

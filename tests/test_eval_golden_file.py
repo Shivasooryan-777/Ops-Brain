@@ -94,6 +94,7 @@ def test_negative_control_the_sql_checks_catch_bad_sql():
     )
 
 
+@pytest.mark.slow
 def test_every_ground_truth_recomputes_to_the_stored_expected_value(document, silver):
     """Run every ground-truth SQL read-only on silver and derive the value again."""
     for q in document["questions"]:

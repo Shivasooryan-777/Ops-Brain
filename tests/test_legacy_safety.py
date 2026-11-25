@@ -33,6 +33,7 @@ def test_refuses_same_directory(tmp_path):
     assert not same.exists()
 
 
+@pytest.mark.slow
 def test_raw_hashes_unchanged_and_bronze_read_only(tmp_path):
     before = fingerprint_raw_files()
     generate_all(tmp_path / "legacy", tmp_path / "key")

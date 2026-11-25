@@ -290,6 +290,7 @@ def test_search_filters_combine_and_future_never_appears(conn, deps):
 
 
 # 14
+@pytest.mark.slow
 def test_inflight_path_agrees_with_the_ontology_on_a_stride_sample(inflight):
     ids = [r[0] for r in silver("SELECT order_id FROM orders WHERE order_purchase_timestamp <= ? "
                                 "ORDER BY order_id", [NOW])][::50]  # fmt: skip
@@ -377,6 +378,7 @@ def test_risk_score_cannot_answer_cases(conn, deps):
 
 
 # 16
+@pytest.mark.slow
 @pytest.mark.parametrize("stage", ["PLACED", "WITH_COURIER"])
 def test_top_risky_orders_equals_an_independent_ranking(top_results, inflight, stage):
     result = top_results[stage]
@@ -431,6 +433,7 @@ def test_score_provenance_splits_the_scored_candidates(top_results, provenance, 
 
 
 # 16d (Session 3.3b): the ranking and the probabilities are unchanged by the fix
+@pytest.mark.slow
 @pytest.mark.parametrize("stage", ["PLACED", "WITH_COURIER"])
 def test_ranking_hash_equals_the_pre_change_method(top_results, inflight, stage):
     checkpoint = tools.CHECKPOINT_OF_STAGE[stage]
@@ -501,6 +504,7 @@ def _strings(value):
         yield value
 
 
+@pytest.mark.slow
 def test_nothing_reveals_score_provenance(conn, deps, inflight):
     placed = min(i for i, s in inflight.items() if s == "PLACED")
     courier = min(i for i, s in inflight.items() if s == "WITH_COURIER")

@@ -392,6 +392,7 @@ def test_real_mode_prints_the_provider_error_line_after_a_failed_ping(monkeypatc
     assert SENTINEL_KEY not in out
 
 
+@pytest.mark.slow
 def test_offline_output_has_no_provider_error_line(capsys, tmp_path):
     smoke = load_smoke_script()
     assert smoke.main(["--offline", "--db", str(tmp_path / "offline.sqlite")]) == 0

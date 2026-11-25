@@ -148,6 +148,7 @@ def test_an_order_placed_after_now_gives_an_honest_cannot_answer(conn, deps):
 
 
 # 26
+@pytest.mark.slow
 def test_top_risky_orders_footer_carries_the_risk_caveat(conn, deps):
     def ranked(messages):
         rows = last_payload(messages)["data"]["rows"]

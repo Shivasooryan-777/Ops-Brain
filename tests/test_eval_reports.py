@@ -123,7 +123,8 @@ def test_the_report_script_writes_the_file(document, tmp_files, monkeypatch):
     out.mkdir()
     try:
         meta.write_text(json.dumps({"mode": runner.MODE_REAL, "model_name": "m",
-                                    "base_url_host": "h", "golden_sha256": "s"}),
+                                    "base_url_host": "h",
+                                    "golden_sha256": document["questions_sha256"]}),
                         encoding="utf-8")  # fmt: skip
         results.write_text(json.dumps(synthetic_records(document)[0]) + "\n", encoding="utf-8")
         script = load_script("report_golden_eval")

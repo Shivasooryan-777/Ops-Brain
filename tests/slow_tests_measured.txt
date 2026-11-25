@@ -1,0 +1,14 @@
+# measured once on the owner's machine in Session 4.2a, threshold 20.0 seconds, edit only with a new measurement
+tests/test_assistant_real_tools.py::test_top_risky_orders_footer_carries_the_risk_caveat 45.21
+tests/test_assistant_safety_scans.py::test_the_offline_smoke_run_works_end_to_end 53.12
+tests/test_eval_golden_file.py::test_every_ground_truth_recomputes_to_the_stored_expected_value 292.91
+tests/test_legacy_safety.py::test_raw_hashes_unchanged_and_bronze_read_only 20.92
+tests/test_llm_provider_data.py::test_offline_output_has_no_provider_error_line 28.07
+tests/test_serving_equivalence.py::test_score_order_equals_the_stored_batch_probabilities[A] 30.49
+tests/test_serving_equivalence.py::test_score_order_equals_the_stored_batch_probabilities[B] 31.61
+tests/test_tools_real_data.py::test_inflight_path_agrees_with_the_ontology_on_a_stride_sample 54.86
+tests/test_tools_real_data.py::test_nothing_reveals_score_provenance 26.70
+tests/test_tools_real_data.py::test_ranking_hash_equals_the_pre_change_method[PLACED] 25.09
+tests/test_tools_real_data.py::test_ranking_hash_equals_the_pre_change_method[WITH_COURIER] 27.89
+tests/test_tools_real_data.py::test_top_risky_orders_equals_an_independent_ranking[PLACED] 24.93
+tests/test_tools_real_data.py::test_top_risky_orders_equals_an_independent_ranking[WITH_COURIER] 27.96

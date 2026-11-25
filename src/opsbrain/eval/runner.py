@@ -164,6 +164,40 @@ def check_run_mode(folder: Path, mode: str) -> None:
                        "one folder: use a new --run-name.")  # fmt: skip
 
 
+def _redact_keys(text: str) -> str:
+    for shape in KEY_SHAPES:
+        text = shape.sub(REDACTED, text)
+    return text
+
+
+def check_run_resume(folder: Path, settings: RunSettings, document: dict) -> None:
+    """Stop BEFORE anything in the folder is opened or written if the marker differs."""
+    folder = Path(folder)
+    meta = read_run_meta(folder)
+    if meta is None:
+        return
+    if meta.get("golden_sha256") != document["questions_sha256"]:
+        raise RunError("golden file changed since this run started; use a new run name")
+    if settings.mode != MODE_REAL:
+        return
+    diffs = []
+    if meta.get("model_name") != settings.model_name:
+        diffs.append(
+            f"model_name (started with {meta.get('model_name')!r}, got {settings.model_name!r})"
+        )
+    if meta.get("base_url_host") != settings.base_url_host:
+        diffs.append(
+            f"base_url_host (started with {meta.get('base_url_host')!r}, "
+            f"got {settings.base_url_host!r})"
+        )
+    if diffs:
+        msg = (
+            f"The run folder {folder.name} was started with a different {' and '.join(diffs)}. "
+            "Use a new --run-name."
+        )
+        raise RunError(_redact_keys(msg))
+
+
 def build_run_meta(settings: RunSettings, document: dict) -> dict:
     """The marker written on the first start. Checks the values; holds no key and no URL."""
     if settings.mode not in RUN_MODES:
@@ -367,6 +401,7 @@ def run_golden(settings: RunSettings, llm_factory, deps, timer, sleeper, secrets
     selected = select_questions(document, settings.only)  # a bad --only id stops before writing
     meta = build_run_meta(settings, document)  # the values are checked before anything is written
     check_run_mode(folder, settings.mode)  # a mode mismatch stops here: nothing opened or written
+    check_run_resume(folder, settings, document)  # model, host and golden hash must match
     folder.mkdir(parents=True, exist_ok=True)
     files = RunFiles(folder, secrets)
     if read_run_meta(folder) is None:

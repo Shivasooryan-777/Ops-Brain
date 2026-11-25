@@ -10,7 +10,9 @@ from pathlib import Path
 
 from opsbrain import config
 from opsbrain.eval import golden_spec, scoring
-from opsbrain.eval.runner import MODE_DRY, MODE_REAL
+from opsbrain.eval.runner import MODE_DRY, MODE_REAL, RunError
+
+GOLDEN_CHANGED_TEXT = "golden file changed since the run; cannot write a report"
 
 # Session 4.1b: the line right under the title says what produced the numbers.
 DRY_BANNER = ("> DRY RUN WITH A SCRIPTED FAKE MODEL. These numbers do not measure the real "
@@ -144,9 +146,16 @@ def headline_label(meta: dict | None) -> str:
     return f"{DRY_LABEL if mode == MODE_DRY else UNKNOWN_LABEL} {label}"
 
 
+def check_golden_hash(meta: dict | None, document: dict) -> None:
+    """Stop if a run marker records a different golden_sha256 than the loaded golden file."""
+    if isinstance(meta, dict) and meta.get("golden_sha256") != document["questions_sha256"]:
+        raise RunError(GOLDEN_CHANGED_TEXT)
+
+
 def build_report(run_name: str, document: dict, latest: dict, human: dict | None = None,
                  meta: dict | None = None) -> str:  # fmt: skip
     """The markdown report of one run (only computed numbers). `meta` is the run marker."""
+    check_golden_hash(meta, document)
     m = compute_metrics(document, latest)
     low, high = m["wilson"] if m["wilson"] else (None, None)
     lines = [f"# Golden set evaluation: run {run_name}", mode_banner(meta), "",

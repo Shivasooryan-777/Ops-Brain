@@ -10,6 +10,7 @@ SAMPLE = 500
 TOLERANCE = 1e-9
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("checkpoint", ["A", "B"])
 def test_score_order_equals_the_stored_batch_probabilities(checkpoint):
     ids = ops_data.sample_test_order_ids(checkpoint, SAMPLE)

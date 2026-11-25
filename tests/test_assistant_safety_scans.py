@@ -138,6 +138,7 @@ def test_negative_control_the_token_scan_sees_planted_text():
 
 
 # 29
+@pytest.mark.slow
 def test_the_offline_smoke_run_works_end_to_end(tmp_path, capsys):
     smoke = load_smoke_script()
     db = tmp_path / "offline.sqlite"
