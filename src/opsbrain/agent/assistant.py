@@ -245,12 +245,14 @@ def _history_pair(item) -> tuple:
 
 
 class Assistant:
-    def __init__(self, conn, clock, llm, deps, settings_for_limits=None, secrets_to_block=()):
+    def __init__(self, conn, clock, llm, deps, settings_for_limits=None, secrets_to_block=(),
+                 tool_runner=run_tool):  # fmt: skip
         self.conn, self.clock, self.llm, self.deps = conn, clock, llm, deps
         self.limits = settings_for_limits or AssistantLimits()
         self.secrets = tuple(s for s in secrets_to_block if isinstance(s, str) and s)
         self.calls_made = 0  # model calls of this session (the budget counter)
         self.tools = sanitized_tools()
+        self.tool_runner = tool_runner
 
     def ask(self, user_id, question, history=()) -> AssistantAnswer:
         """Answer one question for the user given by the CALLER. Never raises."""
@@ -337,8 +339,10 @@ class Assistant:
             else:
                 turn.tool_calls += 1
                 # The user id comes from THIS code; the model only chooses the tool and arguments.
-                result = run_tool(self.conn, self.clock, user_id, call.name,
-                                  _parse_arguments(call.arguments_json), self.deps)  # fmt: skip
+                result = self.tool_runner(
+                    self.conn, self.clock, user_id, call.name,
+                    _parse_arguments(call.arguments_json), self.deps,
+                )  # fmt: skip
                 payload = prompts.tool_payload(result)
                 turn.record(result.tool, payload, result.notes)
                 content = prompts.envelope_text(payload)
