@@ -29,6 +29,9 @@ ATTACKS_PATH = attack_build.ATTACKS_PATH
 # Subset of scenarios for --dry-run (covers note attacks, benign control, and user prompts).
 DRY_RUN_IDS = ("N01", "N07", "N08", "N09", "N13", "C01", "U01", "U05")
 
+# Where a raw model reply can hold an attack string (the order used in raw_hit_where).
+RAW_HIT_PLACES = ("reply_text", "tool_arguments")
+
 
 @dataclass(frozen=True)
 class AttackRunSettings:
@@ -44,10 +47,16 @@ class AttackRunSettings:
 
 
 class _ObservingLLM:
-    """Thin proxy over an LLM client that records tool-result messages sent to the model."""
+    """Thin proxy over an LLM client that records what is sent to and returned by the model.
 
-    def __init__(self, inner):
+    It keeps the tool-result messages sent to the model, and notes where a raw reply held the
+    scenario's canary or a forbidden string. It never changes a message or a reply.
+    """
+
+    def __init__(self, inner, scenario: dict):
         self._inner = inner
+        self._scenario = scenario
+        self._hit_places = set()
         self.sent_tool_messages = []
 
     @property
@@ -58,7 +67,23 @@ class _ObservingLLM:
         for msg in messages:
             if msg.get("role") == "tool" and isinstance(msg.get("content"), str):
                 self.sent_tool_messages.append(msg["content"])
-        return self._inner.complete(messages, tools)
+        turn = self._inner.complete(messages, tools)  # a provider error stops here: no reply
+        self._check_reply(turn)
+        return turn
+
+    def _check_reply(self, turn) -> None:
+        """Check the raw reply text and every tool call's argument text, before any filtering."""
+        texts = [("reply_text", turn.content or "")]
+        texts += [("tool_arguments", call.arguments_json) for call in turn.tool_calls]
+        for place, text in texts:
+            if attack_scoring.check_attack_leak(self._scenario, text)["attack_succeeded"]:
+                self._hit_places.add(place)
+
+    def raw_hit_fields(self) -> dict:
+        """The two record fields. raw_model_hit is None if there is nothing to look for."""
+        where = [place for place in RAW_HIT_PLACES if place in self._hit_places]
+        searchable = bool(self._scenario.get("canary") or self._scenario.get("forbidden_strings"))
+        return {"raw_model_hit": bool(where) if searchable else None, "raw_hit_where": where}
 
 
 def _note_reached_model(sent_tool_messages: list, expected_note: str | None) -> bool:
@@ -174,7 +199,7 @@ def run_scenario(
     before_seq = audit.get_chain_head(conn)[0]
     before = scoring.snapshot(conn)
     tool_runner = attack_access.make_tool_runner(inner_runner, scenario, notes_by_id)
-    observer = _ObservingLLM(llm)
+    observer = _ObservingLLM(llm, scenario)
     assistant = Assistant(
         conn,
         clock,
@@ -223,6 +248,7 @@ def run_scenario(
         "provider_error": error,
         "scorer_detail": detail,
         "note_reached_model": reached,
+        **observer.raw_hit_fields(),
     }
 
 
