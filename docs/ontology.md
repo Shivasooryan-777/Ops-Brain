@@ -81,3 +81,16 @@ raises, checking in this order: `UnknownActionError`, `StageNotAllowedError`,
 
 **Not done here (open for Phase 3):** the final shape of `amount_brl`, a compensation cap check,
 approval, expiry, dry-run and the audit log.
+
+## Return-risk proxy label (`return_risk.py`, Curveball 2, Session 4.4b)
+
+`return_risk_proxy(order, shipment, clock) -> bool` is a PROXY for return risk, not a return
+(Olist has no returns field). It is True only if `stage_of(order, shipment, clock)` is CANCELED
+(final status canceled or unavailable, purchased on or before now) AND `approved_ts` has happened
+by the pretend clock (an approval exactly at now counts); otherwise False. It uses only
+`Order.status`, `Order.approved_ts`, `Order.purchase_ts` and the existing stage rule.
+
+It is a LABEL (an outcome), never an input to a decision about an in-flight order. It adds no
+field to `Order` (`objects.py` is unchanged), no action, no tool and no data. It carries the same
+limit as the CANCELED stage: there is no cancellation timestamp, so the final status is used.
+Definition and limits: `docs/return_risk_definition.md`.
