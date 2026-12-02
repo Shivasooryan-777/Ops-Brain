@@ -1,0 +1,48 @@
+# Session 4.4c: the CI quality gate. docs/ci.md says what it runs and what it does NOT cover.
+# The owner's full local test run before each commit remains the real gate.
+#
+# OWNER MUST VERIFY: current major versions; pin to full commit SHA before relying on this.
+#   - actions/checkout@v7
+#   - actions/setup-python@v6
+
+name: ci
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install the pinned requirements
+        run: pip install --no-cache-dir --disable-pip-version-check -r requirements.txt
+
+      - name: Ruff check
+        run: ruff check .
+
+      - name: Ruff format check
+        run: ruff format --check .
+
+      - name: Run the CI tier of tests
+        run: |
+          files=$(awk '!/^#/ && NF {print $1}' tests/ci_tier.txt)
+          test -n "$files"
+          python -m pytest -q -rs --basetemp=.pytest_tmp $files
+
+      - name: Print the number of CI-tier test files
+        run: |
+          count=$(awk '!/^#/ && NF {n++} END {print n+0}' tests/ci_tier.txt)
+          echo "CI tier: $count test files listed in tests/ci_tier.txt"

@@ -1,0 +1,47 @@
+# Session 4.4c: test files that CI does NOT run. The owner's full local run covers them.
+# Format: one test file per line, then " -- ", then the category, then ": " and a short detail.
+# Categories: real data | mixed | Windows-only | golden or attack file
+# "mixed" means some tests in the file need real data, so the whole file stays out (no markers,
+# no deselection). Every file here still FAILS (never skips) locally when its data is missing.
+tests/test_bronze.py -- real data: reads data/raw and builds bronze
+tests/test_profile.py -- real data: profiles data/raw
+tests/test_legacy_sellers.py -- real data: reads bronze
+tests/test_legacy_generation.py -- real data: reads bronze
+tests/test_legacy_scoring.py -- real data: legacy exports and the hidden scoring key
+tests/test_legacy_safety.py -- real data: hashes data/raw and opens bronze
+tests/test_olist_silver_real.py -- real data: the real Olist silver database
+tests/test_ontology_links.py -- real data: the real Olist silver database
+tests/test_features_history_bruteforce.py -- real data: the real silver and features
+tests/test_model_no_peeking.py -- real data: the real model outputs
+tests/test_one_order_speed.py -- real data: timing on the real databases
+tests/test_approval_real_data.py -- real data: the real silver and predictions
+tests/test_assistant_real_tools.py -- real data: the real silver and predictions
+tests/test_tools_real_data.py -- real data: the real silver and predictions
+tests/test_serving_equivalence.py -- real data: the real predictions database
+tests/test_clean_pipeline.py -- mixed: real legacy run next to tiny cases
+tests/test_frames_baseline.py -- mixed: real frames next to tiny cases
+tests/test_features_leakage.py -- mixed: real time travel next to negative controls
+tests/test_model_splits.py -- mixed: real frames next to tiny cases
+tests/test_model_evaluate.py -- mixed: real predictions next to tiny cases
+tests/test_model_artifacts.py -- mixed: real model files next to tiny cases
+tests/test_model_v2.py -- mixed: real v2 outputs next to tiny cases
+tests/test_explanations.py -- mixed: real model next to tiny cases
+tests/test_black_friday_windows.py -- mixed: real silver next to tiny cases
+tests/test_ops_fairness.py -- mixed: real evaluation table next to tiny cases
+tests/test_synthetic_columns_never_inputs.py -- mixed: real feature tables next to scans
+tests/test_tool_asof_safety.py -- mixed: real databases next to fake data access
+tests/test_assistant_safety_scans.py -- mixed: offline smoke run on real data next to scans
+tests/test_llm_provider_data.py -- mixed: offline smoke run on real data
+tests/test_eval_attack_access.py -- mixed: real app databases next to fakes
+tests/test_experiments_sandbox.py -- mixed: one test opens the real Olist silver database
+tests/test_experiments_sql_runner.py -- mixed: one test reads the frozen golden file
+tests/test_curveball_1.py -- mixed: a module fixture reads the real legacy export
+tests/test_app_db_safety.py -- Windows-only: drive C: check cannot pass on Linux
+tests/test_curveball_2.py -- Windows-only: drive C: check cannot pass on Linux
+tests/test_eval_attack_set.py -- golden or attack file: reads the git-ignored attack set
+tests/test_eval_attack_runner.py -- golden or attack file: fixture reads the attack set
+tests/test_eval_golden_file.py -- golden or attack file: reads the frozen golden file
+tests/test_eval_marker_compare.py -- golden or attack file: reads the frozen golden file
+tests/test_eval_reports.py -- golden or attack file: reads the frozen golden file
+tests/test_eval_run_mode.py -- golden or attack file: reads the frozen golden file
+tests/test_eval_runner.py -- golden or attack file: reads the frozen golden file

@@ -1,0 +1,42 @@
+order_id,label_status,is_late,exclusion_reason,why
+ci_h_l1,LABELED,true,,delivered 04-25 after promised 04-20
+ci_h_l2,LABELED,true,,delivered 04-25 after promised 04-20
+ci_h_l3,LABELED,true,,delivered 04-25 after promised 04-20
+ci_h_l4,LABELED,true,,delivered 04-25 after promised 04-20
+ci_h_l5,LABELED,true,,delivered 04-25 after promised 04-20
+ci_h_l6,LABELED,false,,delivered 04-15 before promised 04-20
+ci_h_g1,LABELED,false,,delivered 05-01 before promised 05-05
+ci_h_g2,LABELED,false,,delivered 05-01 before promised 05-05
+ci_h_g3,LABELED,false,,delivered 05-01 before promised 05-05
+ci_h_g4,LABELED,false,,delivered 05-01 before promised 05-05
+ci_h_g5,LABELED,false,,delivered 05-01 before promised 05-05
+ci_h_g6,LABELED,true,,delivered 05-10 after promised 05-05
+ci_t_l1,LABELED,true,,delivered 08-15 after promised 08-10
+ci_t_l2,LABELED,true,,delivered 08-15 after promised 08-10
+ci_t_l3,LABELED,true,,delivered 08-15 after promised 08-10
+ci_t_l4,LABELED,true,,delivered 08-15 after promised 08-10
+ci_t_l5,LABELED,false,,delivered 08-05 before promised 08-10
+ci_t_g1,LABELED,false,,delivered 08-05 before promised 08-10
+ci_t_g2,LABELED,false,,delivered 08-05 before promised 08-10
+ci_t_g3,LABELED,false,,delivered 08-05 before promised 08-10
+ci_t_g4,LABELED,false,,delivered 08-05 before promised 08-10
+ci_t_g5,LABELED,true,,delivered 08-15 after promised 08-10
+ci_e01,LABELED,false,,same date as promised but later in the day: on time
+ci_e02,LABELED,false,,23:59:59 on the promised date: on time
+ci_e03,LABELED,true,,one second into the next day: late
+ci_e04,LABELED,false,,one day early
+ci_e05,LABELED,true,,one day late
+ci_e06,EXCLUDED,,EXCLUDED_CANCELED,canceled even though a delivery date exists
+ci_e07,EXCLUDED,,EXCLUDED_CANCELED,canceled wins over an impossible sequence (first match)
+ci_e08,EXCLUDED,,EXCLUDED_UNAVAILABLE,unavailable
+ci_e09,EXCLUDED,,OUTCOME_UNKNOWN,shipped and not delivered
+ci_e10,EXCLUDED,,DELIVERED_NO_DATE,status delivered without a delivery date
+ci_e11,EXCLUDED,,MISSING_PROMISED_DATE,no promised date
+ci_e12,EXCLUDED,,IMPOSSIBLE_SEQUENCE,delivered one day before the purchase
+ci_e13,EXCLUDED,,IMPOSSIBLE_SEQUENCE,delivered before the carrier hand-over
+ci_e14,EXCLUDED,,IMPOSSIBLE_SEQUENCE,impossible sequence is checked before outcome unknown
+ci_e15,EXCLUDED,,IMPOSSIBLE_SEQUENCE,delivered one second before the purchase
+ci_e16,LABELED,false,,delivered at the purchase instant: not impossible
+ci_e17,EXCLUDED,,EXCLUDED_UNAVAILABLE,unavailable wins over an impossible sequence (first match)
+ci_e18,EXCLUDED,,OUTCOME_UNKNOWN,invoiced and not delivered
+ci_e19,LABELED,false,,no carrier date but delivered before the promise

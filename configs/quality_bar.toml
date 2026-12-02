@@ -1,0 +1,26 @@
+# Session 4.4c: thresholds of the CI quality bar (tests/test_ci_quality_bar.py).
+# Chosen BEFORE any run and never changed afterwards (standing rule 11).
+# Every value is a share between 0 and 1. The fixture behind these checks is tiny and
+# hand-written (tests/fixtures/ci/): the checks prove that the rules work, not that a model is good.
+
+[labels]
+# Share of fixture orders whose computed label (status, is_late, reason) equals the hand-written one.
+min_label_agreement = 1.0
+
+[quarantine]
+# Impossible-sequence orders. Recall: share of the hand list that the code quarantines.
+min_quarantine_recall = 1.0
+# Precision: share of the quarantined orders that are on the hand list.
+min_quarantine_precision = 1.0
+
+[leakage]
+# Time travel with the real feature builder: share of compared orders whose features change.
+max_honest_mismatch_rate = 0.0
+# Time travel with a deliberately leaky builder: share of compared orders that must be caught.
+min_leaky_detection_rate = 0.10
+
+[baseline]
+# The naive baseline on the fixture's TEST rows: ROC AUC must reach this.
+min_baseline_test_auc = 0.70
+# Baseline Brier score divided by the Brier score of always predicting the TRAIN late rate.
+max_baseline_brier_ratio = 1.0

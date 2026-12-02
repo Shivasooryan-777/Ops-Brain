@@ -1,0 +1,10 @@
+{
+  "_note": "Hand-computed from docs/business_rules.md 6.1 and the split cut 2017-06-01 / end 2017-09-01.",
+  "orders": 41,
+  "labeled": 29,
+  "excluded": 12,
+  "late": 13,
+  "impossible_sequence": 4,
+  "train_rows": 12,
+  "test_rows": 10
+}
