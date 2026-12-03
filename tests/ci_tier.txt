@@ -53,3 +53,4 @@ tests/test_curveball_1_writeup.py -- reads the committed write-up and results do
 tests/test_curveball_2_ontology.py -- the return-risk rule on hand-built rows and committed docs
 tests/test_ci_setup.py -- tier lists, workflow text and new-file scans
 tests/test_ci_quality_bar.py -- quality bar on the committed tests/fixtures/ci fixture
+tests/test_curveball_3_writeup.py -- reads the committed write-up, scenarios doc and attack report
