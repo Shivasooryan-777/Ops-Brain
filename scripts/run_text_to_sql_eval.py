@@ -1,10 +1,13 @@
 """Run the golden questions through the FREE-FORM text-to-SQL path (Session 4.3b).
 
 Real mode (the OWNER runs it; real model, free quota; key in the git-ignored .env):
-    .venv\\Scripts\\python scripts\\run_text_to_sql_eval.py --run-name sql_first --budget 150
+    .venv\\Scripts\\python scripts\\run_text_to_sql_eval.py --run-name sql_v2_first --budget 75
   Run the same command again to RESUME: finished questions are skipped.
   --retry-errors also re-runs questions that ended in provider_error.
   --pause-seconds N waits N seconds between questions (default 4).
+  --protocol sql_v1 or sql_v2 (default sql_v2, Session 4.3c): how replies are read. A run folder
+  keeps the protocol it was started with: resume a sql_v1 run (such as sql_first) with
+  --protocol sql_v1; a different value is refused before .env or the model client is touched.
 Dry run (no network, no key, no .env; a scripted FakeLLM and the real read-only sandbox):
     .venv\\Scripts\\python scripts\\run_text_to_sql_eval.py --run-name dry_sql_check --dry-run --limit 3
 Output: data/eval/sql_runs/<run-name>/ (run_meta.json, results.jsonl, run_log.txt), then the
@@ -32,12 +35,14 @@ from opsbrain.agent.fake_llm import FakeLLM, text_turn
 from opsbrain.agent.llm_types import MODEL_CALL_ERRORS, LLMConfigError, load_llm_settings
 from opsbrain.eval.scoring import GoldenFileError, load_golden
 from opsbrain.experiments import sql_experiment as se
+from opsbrain.experiments import sql_runner
 from opsbrain.experiments import tools_vs_sql_report as report
 from opsbrain.experiments.sandbox import SandboxSetupError
 
 SMOKE_SCRIPT = Path(__file__).resolve().parent / "smoke_test_llm.py"
 DRY_SQL = '{"sql": "SELECT COUNT(*) AS orders_total FROM orders"}'
 DRY_ANSWER = '{"answer": "I cannot answer that: this is a dry run with a scripted fake model."}'
+DEFAULT_PROTOCOL = sql_runner.PROTOCOL_V2  # owner decision, Session 4.3c
 
 
 def parse_args(argv):
@@ -48,6 +53,8 @@ def parse_args(argv):
     parser.add_argument("--retry-errors", action="store_true")
     parser.add_argument("--limit", type=int, default=None, help="first N questions (dry runs)")
     parser.add_argument("--dry-run", action="store_true", help="FakeLLM, no network, no key")
+    parser.add_argument("--protocol", choices=sql_runner.PROTOCOLS, default=DEFAULT_PROTOCOL,
+                        help="how replies are read (a resumed run must use its own protocol)")  # fmt: skip
     return parser.parse_args(argv)
 
 
@@ -95,8 +102,12 @@ def main(argv=None, env_loader=None, timer=time.perf_counter, sleeper=time.sleep
     root = runs_root or se.SQL_RUNS_DIR
     golden = golden_path or se.GOLDEN_PATH
     try:
-        # A folder of the other mode stops here, BEFORE any settings, .env or model client.
-        se.check_run_mode(se.run_dir_for(root, args.run_name), mode)
+        # A folder of the other mode or another protocol stops here, BEFORE any settings, .env
+        # or model client.
+        folder = se.run_dir_for(root, args.run_name)
+        se.check_run_mode(folder, mode)
+        se.check_run_protocol(folder, args.protocol)
+        print(f"protocol: {args.protocol}")
         model_name = host = None
         if args.dry_run:
             print("DRY RUN: scripted FakeLLM, real read-only sandbox, no network, no key, no .env.")
@@ -112,7 +123,7 @@ def main(argv=None, env_loader=None, timer=time.perf_counter, sleeper=time.sleep
         settings = se.SqlRunSettings(
             run_name=args.run_name, budget=args.budget, pause_seconds=args.pause_seconds,
             retry_errors=args.retry_errors, limit=args.limit, runs_root=root, mode=mode,
-            model_name=model_name, base_url_host=host,
+            model_name=model_name, base_url_host=host, protocol=args.protocol,
         )  # fmt: skip
         summary = se.run_experiment(settings, llm_factory, MODEL_CALL_ERRORS, timer, sleeper,
                                     secrets, golden, db_path)  # fmt: skip

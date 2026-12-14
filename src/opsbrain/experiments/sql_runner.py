@@ -18,12 +18,21 @@ the model object (anything with complete(messages, tools)), the provider error c
 
 import hashlib
 import json
+import re
 
 from opsbrain import config
 from opsbrain.eval import scoring
 from opsbrain.experiments import sandbox, sql_safety
 
-PROTOCOL_VERSION = "sql_v1"
+# The protocols (Session 4.3c). They differ ONLY in how a reply is read (parse_reply):
+# sql_v1 is strict (a code fence is a bad format); sql_v2 also accepts exactly ONE fenced block
+# (``` or ```json) around the same strict JSON. Prompt, reminder and limits are the same.
+PROTOCOL_V1 = "sql_v1"
+PROTOCOL_V2 = "sql_v2"
+PROTOCOLS = (PROTOCOL_V1, PROTOCOL_V2)
+# The library default stays the original protocol sql_v1 (owner decision, Session 4.3c), so
+# every earlier caller behaves exactly as before. The run script chooses sql_v2 by default.
+PROTOCOL_VERSION = PROTOCOL_V1
 MAX_SQL_RUNS = 3
 MAX_REMINDERS = 1
 MAX_MODEL_CALLS = MAX_SQL_RUNS + 1 + MAX_REMINDERS  # 3 SQL replies, 1 answer, 1 reminder
@@ -87,13 +96,47 @@ def prompt_sha256(prompt: str) -> str:
 # ---------------------------------------------------------------- reading a reply (S2)
 
 
-def parse_reply(turn) -> tuple:
+FENCE = "```"
+ALLOWED_FENCE_TAGS = ("", "json")  # compared in lower case
+# One fenced block: the opening fence and its tag on the first line, then the body, then the
+# closing fence alone on the last line (only spaces or tabs before it).
+_FENCED_BLOCK = re.compile(r"\A```([^\n]*)\n(.*)\n[ \t]*```\Z", re.DOTALL)
+
+
+def check_protocol(protocol) -> str:
+    """The protocol name, or ValueError if it is not one of PROTOCOLS."""
+    if protocol not in PROTOCOLS:
+        raise ValueError(f"Unknown protocol: {protocol!r}. Use one of {', '.join(PROTOCOLS)}.")
+    return protocol
+
+
+def unwrap_single_fence(text: str):
+    """The inner text if the WHOLE text (leading and trailing whitespace removed) is exactly one
+    fenced block with the tag json or no tag (any case); otherwise None. Prose before or after,
+    two fences, another tag (json5, jsonc, python, ...), a one-line fence or an unclosed fence
+    give None. Spaces, tabs or a carriage return after the tag are allowed."""
+    match = _FENCED_BLOCK.match(text.strip())
+    if match is None:
+        return None
+    tag, body = match.group(1).strip().lower(), match.group(2)
+    if tag not in ALLOWED_FENCE_TAGS or FENCE in body:
+        return None
+    return body
+
+
+def parse_reply(turn, protocol: str = PROTOCOL_VERSION) -> tuple:
     """("sql", text), ("answer", text) or ("bad_format", None). Strict: the whole reply must be
     one JSON object with exactly one key, "sql" or "answer", whose value is text; a reply with
-    tool calls or no text is bad_format."""
+    tool calls or no text is bad_format. Under sql_v2 a reply that is exactly one fenced block
+    (see unwrap_single_fence) is unwrapped first, then read with the same strict rules."""
+    check_protocol(protocol)
     content = getattr(turn, "content", None)
     if getattr(turn, "tool_calls", None) or not isinstance(content, str):
         return "bad_format", None
+    if protocol == PROTOCOL_V2 and content.strip().startswith(FENCE):
+        content = unwrap_single_fence(content)
+        if content is None:
+            return "bad_format", None
     try:
         value = json.loads(content)
     except ValueError:
@@ -153,7 +196,8 @@ def provider_error_text(error, llm) -> str:
     return text[:PROVIDER_ERROR_MAX_CHARS]
 
 
-def _converse(question: dict, llm, conn, system_prompt: str, provider_errors, run_sql) -> dict:
+def _converse(question: dict, llm, conn, system_prompt: str, provider_errors, run_sql,
+              protocol: str = PROTOCOL_VERSION) -> dict:  # fmt: skip
     """The conversation loop. Returns how it ended, the answer, the attempts and the counts."""
     messages = [{"role": "system", "content": system_prompt},
                 {"role": "user", "content": question["question_text"]}]  # fmt: skip
@@ -166,7 +210,7 @@ def _converse(question: dict, llm, conn, system_prompt: str, provider_errors, ru
         except provider_errors as error:
             state.update(end="provider_error", error=provider_error_text(error, llm))
             break
-        kind, text = parse_reply(turn)
+        kind, text = parse_reply(turn, protocol)
         content = turn.content if isinstance(getattr(turn, "content", None), str) else ""
         messages.append({"role": "assistant", "content": content})
         if kind == "bad_format":
@@ -202,10 +246,13 @@ def score_answer(question: dict, end: str, answer) -> tuple:
 
 
 def run_question(question: dict, llm, conn, system_prompt: str, provider_errors, timer,
-                 run_sql=sandbox.run_query) -> dict:  # fmt: skip
-    """Ask one question in a fresh conversation, run its SQL in the sandbox, score the answer."""
+                 run_sql=sandbox.run_query, protocol: str = PROTOCOL_VERSION) -> dict:  # fmt: skip
+    """Ask one question in a fresh conversation, run its SQL in the sandbox, score the answer.
+    protocol chooses how replies are read (sql_v1 by default, exactly as before)."""
+    check_protocol(protocol)
     start = timer()
-    state = _converse(question, llm, conn, system_prompt, tuple(provider_errors), run_sql)
+    state = _converse(question, llm, conn, system_prompt, tuple(provider_errors), run_sql,
+                      protocol)  # fmt: skip
     seconds = timer() - start
     outcome, detail = score_answer(question, state["end"], state["answer"])
     attempts = state["attempts"]

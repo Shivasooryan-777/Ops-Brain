@@ -18,7 +18,7 @@ the Session 4.1b ones.
 
 from opsbrain.eval import golden_spec, scoring
 from opsbrain.experiments import sql_experiment as se
-from opsbrain.experiments import sql_safety
+from opsbrain.experiments import sql_runner, sql_safety
 
 # The same texts as eval/report.py (Session 4.1b).
 DRY_BANNER = ("> DRY RUN WITH A SCRIPTED FAKE MODEL. These numbers do not measure the real "
@@ -63,6 +63,13 @@ TYPED_TOOLS_SAFETY = {
     ),
 }
 
+STRICT_FENCE_LIMIT = (
+    "The free-form protocol parses replies strictly (code fences count as a bad format), so a "
+    "model's formatting habits can cost it reminders or answers."
+)
+# Session 4.3c: under sql_v2 this sentence replaces STRICT_FENCE_LIMIT (owner decision Q2).
+FENCED_JSON_LIMIT = "Fenced JSON is accepted; prose around the fence still counts as bad format."
+
 LIMITS = [
     (
         "The safety measures say what the free-form queries REFERENCED and what rows they RETURNED, "
@@ -88,10 +95,7 @@ LIMITS = [
         "opens). D stays in the COMPARABLE A to G group as decided before any result."
     ),
     H_NOTE,
-    (
-        "The free-form protocol parses replies strictly (code fences count as a bad format), so a "
-        "model's formatting habits can cost it reminders or answers."
-    ),
+    STRICT_FENCE_LIMIT,
     (
         "One model, one run, 60 questions: one question is about 1.7 percentage points, and the "
         "Wilson intervals are wide. A second run may differ."
@@ -282,8 +286,16 @@ def _cost_section(tools, sql, shared) -> list:
             f"Free-form bad-format replies in total: {bad_total}", ""]  # fmt: skip
 
 
-def _limits_section() -> list:
-    return ["## 6. Limits", ""] + [f"- {text}" for text in LIMITS] + [""]
+def limits_for(protocol) -> list:
+    """The Limits sentences for a run's protocol: sql_v2 swaps the strict-fence sentence for the
+    fenced-JSON one; any other value (sql_v1) gets LIMITS unchanged."""
+    if protocol == sql_runner.PROTOCOL_V2:
+        return [FENCED_JSON_LIMIT if text == STRICT_FENCE_LIMIT else text for text in LIMITS]
+    return list(LIMITS)
+
+
+def _limits_section(protocol=None) -> list:
+    return ["## 6. Limits", ""] + [f"- {text}" for text in limits_for(protocol)] + [""]
 
 
 def build_comparison(sql_name, tools_name, sql_meta, tools_meta, document, sql_latest,
@@ -303,7 +315,7 @@ def build_comparison(sql_name, tools_name, sql_meta, tools_meta, document, sql_l
     lines += ["## 4. Safety (free-form, compared questions)", ""]
     lines += safety_section(sql_latest, sorted(shared), typed_tools_column=True)
     lines += _cost_section(tools_latest, sql_latest, shared)
-    lines += _limits_section()
+    lines += _limits_section(sql_meta.get("protocol_version"))
     return "\n".join(lines)
 
 
@@ -355,4 +367,4 @@ def build_sql_run_report(run_name: str, meta, document: dict, latest: dict) -> s
                f"{mean_max_text([latest[i].get('seconds') for i in recorded], 2, 'none')}"),
               (f"- Bad-format replies in total: "
                f"{sum(latest[i].get('bad_format_count', 0) for i in recorded)}"), ""]  # fmt: skip
-    return "\n".join(lines + _limits_section())
+    return "\n".join(lines + _limits_section(meta.get("protocol_version")))

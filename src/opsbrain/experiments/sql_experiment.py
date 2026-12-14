@@ -72,6 +72,18 @@ class SqlRunSettings:
     mode: str = MODE_DRY
     model_name: str | None = None
     base_url_host: str | None = None
+    # None = sql_runner.PROTOCOL_VERSION (the original sql_v1), read when the run starts. The run
+    # script always passes its --protocol value (default sql_v2). Session 4.3c.
+    protocol: str | None = None
+
+
+def protocol_of(settings: SqlRunSettings) -> str:
+    """The protocol this run uses; an unknown name stops the run (SqlRunError)."""
+    protocol = settings.protocol if settings.protocol is not None else sql_runner.PROTOCOL_VERSION
+    try:
+        return sql_runner.check_protocol(protocol)
+    except ValueError as error:
+        raise SqlRunError(str(error)) from None
 
 
 # ---------------------------------------------------------------- folders and the marker
@@ -120,6 +132,18 @@ def check_run_mode(folder: Path, mode: str) -> None:
                           "one folder: use a new --run-name.")  # fmt: skip
 
 
+def check_run_protocol(folder: Path, protocol: str) -> None:
+    """Stop BEFORE anything is opened or written if the folder's marker names another protocol.
+    Only the marker is read. A folder without a marker passes (a new run)."""
+    meta = read_run_meta(folder)
+    if meta is None or meta.get("protocol_version") == protocol:
+        return
+    stored = meta.get("protocol_version")
+    raise SqlRunError(f"The run folder {Path(folder).name} cannot be resumed: protocol_version "
+                      f"(started with {stored!r}, now {protocol!r}). Resume it with --protocol "
+                      f"{stored}, or use a new --run-name.")  # fmt: skip
+
+
 def redact(text: str, secrets=()) -> str:
     for secret in secrets:
         if isinstance(secret, str) and secret:
@@ -145,7 +169,7 @@ def build_run_meta(settings: SqlRunSettings, document: dict, prompt_hash: str) -
         raise SqlRunError("model_name must be a short printable text.")
     return {"base_url_host": host, "golden_sha256": document["questions_sha256"],
             "mode": settings.mode, "model_name": name,
-            "protocol_version": sql_runner.PROTOCOL_VERSION,
+            "protocol_version": protocol_of(settings),
             "system_prompt_sha256": prompt_hash}  # fmt: skip
 
 
@@ -241,9 +265,11 @@ def run_experiment(settings: SqlRunSettings, llm_factory, provider_errors, timer
     if document["demo_now"] != config.DEMO_NOW.isoformat(timespec="seconds"):
         raise SqlRunError("The golden file was built for a different pretend date.")
     _check_numbers(settings)
+    protocol = protocol_of(settings)
     folder = run_dir_for(settings.runs_root, settings.run_name)
     selected = select_questions(document, settings.limit)
     check_run_mode(folder, settings.mode)  # nothing opened or written before this check
+    check_run_protocol(folder, protocol)  # the same: only the marker is read
     conn = sandbox.open_sandbox(db_path)  # read-only; one connection for the whole run
     try:
         prompt, prompt_hash = system_prompt_for(conn)
@@ -274,7 +300,8 @@ def _run_loop(settings, selected, folder, files, conn, prompt, llm_factory, prov
         if position > 0:
             sleeper(settings.pause_seconds)
         record = sql_runner.run_question(question, llm_factory(question), conn, prompt,
-                                         provider_errors, timer, run_sql)  # fmt: skip
+                                         provider_errors, timer, run_sql,
+                                         protocol_of(settings))  # fmt: skip
         files.result(record)  # written right away: Ctrl+C after this keeps the question
         calls += record["model_calls"]
         finished += 1

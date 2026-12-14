@@ -142,3 +142,22 @@ confidence intervals, a paired view of which questions each design got right, th
 miss, and how often the polite rules were broken. Its stated limits are that it measures what was
 referenced and returned, not everything the model could reach, and that it covers one model, one
 run and one prompt.
+
+## The second protocol (`sql_v2`, Session 4.3c)
+
+A small diagnostic showed that the model wrapped valid JSON replies in a ```` ```json ```` code
+fence, which `sql_v1` counts as a bad format. So `sql_v1` measured formatting habits as much as
+SQL skill; its results stay as they are. `sql_v2` changes ONLY how a reply is read: a reply that
+is exactly one fenced block (```` ``` ```` or ```` ```json ````) is unwrapped and then read with
+the same strict rules. Prose around the fence, two fences or another tag are still a bad format.
+The system prompt (same sha256), the reminder rule, the call limits, the scorer and the safety
+measures are unchanged. Details: `docs/sql_v2_note.md`.
+
+- The run script takes `--protocol sql_v1|sql_v2` (default `sql_v2`). A run folder keeps the
+  protocol it was started with; resume `sql_first` only with `--protocol sql_v1`.
+- Both reports print the protocol. A `sql_v2` report's Limits say: "Fenced JSON is accepted;
+  prose around the fence still counts as bad format."
+
+Real run (the owner): `.venv\Scripts\python scripts\run_text_to_sql_eval.py --run-name sql_v2_first --budget 75`,
+the same command again to resume, `--retry-errors` to re-run provider errors. Comparison:
+`.venv\Scripts\python scripts\report_tools_vs_sql.py --sql-run sql_v2_first --tools-run first_run`.
