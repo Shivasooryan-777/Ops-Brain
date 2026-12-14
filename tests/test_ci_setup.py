@@ -24,7 +24,7 @@ SLOW_LIST_PATH = TESTS_DIR / "slow_tests_measured.txt"
 FIXTURE_DIR = TESTS_DIR / "fixtures" / "ci"
 SEPARATOR = " -- "
 TEST_FILE_NAME = re.compile(r"^tests/test_\w+\.py$")
-NOT_IN_TIER_CATEGORIES = ("real data", "mixed", "Windows-only", "golden or attack file")
+NOT_IN_TIER_CATEGORIES = ("real data", "mixed", "Windows-only", "golden or attack file", "needs Streamlit")  # fmt: skip
 WINDOWS_ONLY = {"tests/test_app_db_safety.py", "tests/test_curveball_2.py"}
 NEW_TEST_FILES = ["tests/test_ci_setup.py", "tests/test_ci_quality_bar.py"]
 # The one CI-tier file whose own name holds a forbidden word (owner decision, gap 8.1).

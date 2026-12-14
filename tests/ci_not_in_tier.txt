@@ -45,3 +45,4 @@ tests/test_eval_marker_compare.py -- golden or attack file: reads the frozen gol
 tests/test_eval_reports.py -- golden or attack file: reads the frozen golden file
 tests/test_eval_run_mode.py -- golden or attack file: reads the frozen golden file
 tests/test_eval_runner.py -- golden or attack file: reads the frozen golden file
+tests/test_ui_app_local.py -- needs Streamlit: AppTest with FakeLLM, fake data and scratch stores

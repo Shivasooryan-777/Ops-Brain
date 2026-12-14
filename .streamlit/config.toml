@@ -1,0 +1,14 @@
+# Session 5.2: settings of the Ops Brain screen. Streamlit reads this file when it is started
+# from the project folder. Local use only: no usage statistics, no browser opened
+# automatically, the server listens on this computer only (127.0.0.1), no error tracebacks
+# on the page. CORS settings are left at Streamlit's defaults.
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+address = "127.0.0.1"
+
+[client]
+showErrorDetails = "none"

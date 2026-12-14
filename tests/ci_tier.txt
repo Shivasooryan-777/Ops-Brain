@@ -56,3 +56,4 @@ tests/test_ci_quality_bar.py -- quality bar on the committed tests/fixtures/ci f
 tests/test_curveball_3_writeup.py -- reads the committed write-up, scenarios doc and attack report
 tests/test_experiments_sql_v2.py -- Session 4.3c sql_v2 protocol: FakeLLM, tiny tmp_path files, hand-built records
 tests/test_ui_service.py -- Session 5.1 UI service: FakeLLM, fake data access, scratch app databases in tmp_path
+tests/test_ui_app_static.py -- Session 5.2 screen: source and settings scans only; never imports Streamlit
