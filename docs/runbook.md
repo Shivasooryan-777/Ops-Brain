@@ -122,6 +122,9 @@ baseline itself is not yet recorded.
 
 ## 5. Start the screen
 
+The screen is a local Streamlit app on the owner's own computer, at http://127.0.0.1:8501. It is
+not a hosted website, and it runs only while you have started it.
+
 From `docs/ui_app.md`:
 
 ```

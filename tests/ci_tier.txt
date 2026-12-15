@@ -58,3 +58,4 @@ tests/test_experiments_sql_v2.py -- Session 4.3c sql_v2 protocol: FakeLLM, tiny 
 tests/test_ui_service.py -- Session 5.1 UI service: FakeLLM, fake data access, scratch app databases in tmp_path
 tests/test_ui_app_static.py -- Session 5.2 screen: source and settings scans only; never imports Streamlit
 tests/test_handoff_docs.py -- Session 5.3 handoff docs: reads committed docs and reports only
+tests/test_readme_docs.py -- Session 5.4 README and docs: reads committed docs and reports only
